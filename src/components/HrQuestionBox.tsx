@@ -1,7 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { motion } from "framer-motion";
 import type { HrQueryResponse } from "@/lib/hr-queries";
+import { fadeRise } from "@/lib/motion";
 
 const SAMPLE_QUESTIONS = [
   "Who hasn't been reviewed this month?",
@@ -14,6 +16,8 @@ export default function HrQuestionBox() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<HrQueryResponse | null>(null);
+  const [sortCol, setSortCol] = useState<"label" | "detail">("label");
+  const [sortAsc, setSortAsc] = useState(true);
 
   async function runQuestion(q: string) {
     const trimmed = q.trim();
@@ -48,6 +52,27 @@ export default function HrQuestionBox() {
     void runQuestion(question);
   }
 
+  function toggleSort(col: "label" | "detail") {
+    if (sortCol === col) {
+      setSortAsc((a) => !a);
+    } else {
+      setSortCol(col);
+      setSortAsc(true);
+    }
+  }
+
+  const sortedItems = useMemo(() => {
+    if (!result) return [];
+    const copy = [...result.items];
+    copy.sort((a, b) => {
+      const cmp = a[sortCol].localeCompare(b[sortCol], undefined, {
+        numeric: true,
+      });
+      return sortAsc ? cmp : -cmp;
+    });
+    return copy;
+  }, [result, sortCol, sortAsc]);
+
   return (
     <section className="card-surface p-6">
       <h2
@@ -69,9 +94,14 @@ export default function HrQuestionBox() {
           placeholder="Ask about pending reviews, averages, or trends..."
           className="control-input flex-1 px-3 text-sm"
         />
-        <button type="submit" disabled={loading} className="btn-primary">
+        <motion.button
+          type="submit"
+          disabled={loading}
+          whileTap={{ scale: 0.98 }}
+          className="btn-primary"
+        >
           {loading ? "Checking..." : "Ask"}
-        </button>
+        </motion.button>
       </form>
 
       <div className="mt-3 flex flex-wrap gap-1.5">
@@ -112,9 +142,13 @@ export default function HrQuestionBox() {
       )}
 
       {result && (
-        <div
+        <motion.div
+          key={result.title + result.summary}
+          variants={fadeRise}
+          initial="hidden"
+          animate="visible"
           aria-live="polite"
-          className="mt-4 p-4 text-sm"
+          className="mt-4 overflow-hidden p-4 text-sm"
           style={{
             backgroundColor: "var(--surface-subtle)",
             border: "1px solid var(--border)",
@@ -127,31 +161,65 @@ export default function HrQuestionBox() {
           <p className="mt-0.5 text-xs" style={{ color: "var(--text-muted)" }}>
             {result.summary}
           </p>
-          {result.items.length > 0 && (
-            <ul
-              className="mt-3 divide-y"
-              style={{ borderColor: "var(--border)" }}
-            >
-              {result.items.map((item, idx) => (
-                <li
-                  key={`${item.label}-${idx}`}
-                  style={{ borderColor: "var(--border)" }}
-                  className="flex items-center justify-between gap-2 py-2 text-xs first:pt-0 last:pb-0"
-                >
-                  <span className="font-medium" style={{ color: "var(--text)" }}>
-                    {item.label}
-                  </span>
-                  <span
-                    className="tabular-nums text-right"
-                    style={{ color: "var(--text-muted)" }}
+          {sortedItems.length > 0 && (
+            <div className="mt-3 overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr
+                    style={{
+                      borderBottom: "1px solid var(--border)",
+                      color: "var(--text-muted)",
+                    }}
                   >
-                    {item.detail}
-                  </span>
-                </li>
-              ))}
-            </ul>
+                    <th className="pb-1.5 font-medium">
+                      <button
+                        type="button"
+                        onClick={() => toggleSort("label")}
+                        className="hover:underline"
+                      >
+                        Item {sortCol === "label" ? (sortAsc ? "↑" : "↓") : ""}
+                      </button>
+                    </th>
+                    <th className="pb-1.5 text-right font-medium">
+                      <button
+                        type="button"
+                        onClick={() => toggleSort("detail")}
+                        className="hover:underline"
+                      >
+                        Detail{" "}
+                        {sortCol === "detail" ? (sortAsc ? "↑" : "↓") : ""}
+                      </button>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody
+                  className="divide-y"
+                  style={{ borderColor: "var(--border)" }}
+                >
+                  {sortedItems.map((item, idx) => (
+                    <tr
+                      key={`${item.label}-${idx}`}
+                      style={{ borderColor: "var(--border)" }}
+                    >
+                      <td
+                        className="py-2 font-medium"
+                        style={{ color: "var(--text)" }}
+                      >
+                        {item.label}
+                      </td>
+                      <td
+                        className="tabular-nums py-2 text-right"
+                        style={{ color: "var(--text-muted)" }}
+                      >
+                        {item.detail}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
-        </div>
+        </motion.div>
       )}
     </section>
   );

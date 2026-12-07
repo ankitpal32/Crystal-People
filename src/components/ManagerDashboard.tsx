@@ -1,10 +1,25 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import { toast } from "sonner";
 import ReviewForm from "./ReviewForm";
 import UnreviewedList, { type EmployeeStatus } from "./UnreviewedList";
 import HrQuestionBox from "./HrQuestionBox";
-import Toast, { type ToastMessage } from "./Toast";
+import CommandPalette from "./CommandPalette";
+import CountUp from "./CountUp";
+import type { DimensionAverage } from "./TeamOverviewChart";
+import { EASE_OUT, staggerContainer, staggerItem } from "@/lib/motion";
+
+const TeamOverviewChart = dynamic(() => import("./TeamOverviewChart"), {
+  ssr: false,
+  loading: () => (
+    <div className="card-surface p-6">
+      <div className="skeleton-shimmer h-44 w-full" />
+    </div>
+  ),
+});
 
 function getCurrentMonth(): string {
   const now = new Date();
@@ -27,73 +42,131 @@ function formatMonthLabel(month: string): string {
 
 export default function ManagerDashboard() {
   const [month, setMonth] = useState(getCurrentMonth);
+  const [monthDirection, setMonthDirection] = useState(1);
   const [employees, setEmployees] = useState<EmployeeStatus[]>([]);
   const [selectedEmployeeId, setSelectedEmployeeId] = useState("");
+  const [formFocusTrigger, setFormFocusTrigger] = useState(0);
   const [loading, setLoading] = useState(true);
-  const [toast, setToast] = useState<ToastMessage | null>(null);
 
-  const showToast = useCallback((type: "success" | "error", text: string) => {
-    setToast({ id: Date.now(), type, text });
-  }, []);
-
-  const fetchEmployees = useCallback(
-    async (targetMonth: string) => {
-      setLoading(true);
-      try {
-        const res = await fetch(
-          `/api/employees?month=${encodeURIComponent(targetMonth)}`
-        );
-        const data = (await res.json()) as {
-          employees?: EmployeeStatus[];
-          error?: string;
-        };
-        if (!res.ok) {
-          showToast("error", data.error || "Failed to load team status.");
-          return;
-        }
-        const list = data.employees ?? [];
-        setEmployees(list);
-
-        setSelectedEmployeeId((prev) => {
-          if (prev && list.some((e) => e.id === prev)) return prev;
-          const firstUnreviewed = list.find((e) => !e.reviewed);
-          return firstUnreviewed?.id ?? list[0]?.id ?? "";
-        });
-      } catch {
-        showToast("error", "Network error while loading employees.");
-      } finally {
-        setLoading(false);
+  const fetchEmployees = useCallback(async (targetMonth: string) => {
+    setLoading(true);
+    try {
+      const res = await fetch(
+        `/api/employees?month=${encodeURIComponent(targetMonth)}`
+      );
+      const data = (await res.json()) as {
+        employees?: EmployeeStatus[];
+        error?: string;
+      };
+      if (!res.ok) {
+        toast.error(data.error || "Failed to load team status.");
+        return;
       }
-    },
-    [showToast]
-  );
+      const list = data.employees ?? [];
+      setEmployees(list);
+
+      setSelectedEmployeeId((prev) => {
+        if (prev && list.some((e) => e.id === prev)) return prev;
+        const firstUnreviewed = list.find((e) => !e.reviewed);
+        return firstUnreviewed?.id ?? list[0]?.id ?? "";
+      });
+    } catch {
+      toast.error("Network error while loading employees.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
     void fetchEmployees(month);
   }, [month, fetchEmployees]);
+
+  const handleShiftMonth = useCallback((delta: number) => {
+    setMonthDirection(delta);
+    setMonth((m) => shiftMonth(m, delta));
+  }, []);
+
+  const handleUndoReview = useCallback(
+    async (reviewId: string) => {
+      try {
+        const res = await fetch(
+          `/api/reviews?id=${encodeURIComponent(reviewId)}`,
+          { method: "DELETE" }
+        );
+        if (!res.ok) {
+          toast.error("Could not undo review.");
+          return;
+        }
+        toast.success("Review undone.");
+        void fetchEmployees(month);
+      } catch {
+        toast.error("Network error while undoing.");
+      }
+    },
+    [fetchEmployees, month]
+  );
 
   const stats = useMemo(() => {
     const total = employees.length || 20;
     const reviewedList = employees.filter((e) => e.reviewed && e.review);
     const reviewedCount = reviewedList.length;
     const pendingCount = Math.max(0, total - reviewedCount);
+    const progressPct = total > 0 ? (reviewedCount / total) * 100 : 0;
 
-    let teamAvg = "—";
+    let teamAvg = 0;
+    let outSum = 0;
+    let attSum = 0;
+    let teamSum = 0;
+
     if (reviewedList.length > 0) {
-      const sum = reviewedList.reduce((acc, e) => {
+      for (const e of reviewedList) {
         const r = e.review!;
-        return acc + (r.output_quality + r.attendance + r.teamwork) / 3;
-      }, 0);
-      teamAvg = (sum / reviewedList.length).toFixed(1);
+        outSum += r.output_quality;
+        attSum += r.attendance;
+        teamSum += r.teamwork;
+      }
+      const n = reviewedList.length;
+      teamAvg = (outSum + attSum + teamSum) / (n * 3);
+      return {
+        total,
+        reviewedCount,
+        pendingCount,
+        progressPct,
+        teamAvg,
+        dimensions: [
+          { dimension: "Output", average: Number((outSum / n).toFixed(2)) },
+          { dimension: "Attendance", average: Number((attSum / n).toFixed(2)) },
+          { dimension: "Teamwork", average: Number((teamSum / n).toFixed(2)) },
+        ] as DimensionAverage[],
+      };
     }
 
-    return { total, reviewedCount, pendingCount, teamAvg };
+    return {
+      total,
+      reviewedCount,
+      pendingCount,
+      progressPct,
+      teamAvg: 0,
+      dimensions: [
+        { dimension: "Output", average: 0 },
+        { dimension: "Attendance", average: 0 },
+        { dimension: "Teamwork", average: 0 },
+      ] as DimensionAverage[],
+    };
   }, [employees]);
 
   const monthLabel = formatMonthLabel(month);
 
   return (
     <main className="mx-auto max-w-[1100px] space-y-6 px-4 py-8 sm:px-6">
+      <CommandPalette
+        employees={employees}
+        onSelectEmployee={setSelectedEmployeeId}
+        onShiftMonth={handleShiftMonth}
+        onResetMonth={() => setMonth(getCurrentMonth())}
+        onFocusReviewForm={() => setFormFocusTrigger((t) => t + 1)}
+      />
+
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h1
           className="text-2xl font-semibold tracking-tight"
@@ -103,109 +176,163 @@ export default function ManagerDashboard() {
         </h1>
 
         <div className="flex items-center gap-2">
-          <button
+          <motion.button
             type="button"
-            onClick={() => setMonth((m) => shiftMonth(m, -1))}
+            whileTap={{ scale: 0.96 }}
+            onClick={() => handleShiftMonth(-1)}
             aria-label="Previous month"
             className="btn-secondary h-9 w-9 px-0"
           >
             &larr;
-          </button>
+          </motion.button>
           <span
             className="min-w-[140px] text-center text-sm font-medium"
             style={{ color: "var(--text)" }}
           >
             {monthLabel}
           </span>
-          <button
+          <motion.button
             type="button"
-            onClick={() => setMonth((m) => shiftMonth(m, 1))}
+            whileTap={{ scale: 0.96 }}
+            onClick={() => handleShiftMonth(1)}
             aria-label="Next month"
             className="btn-secondary h-9 w-9 px-0"
           >
             &rarr;
-          </button>
+          </motion.button>
         </div>
       </div>
 
-      <section className="grid gap-4 sm:grid-cols-3">
-        <div className="card-surface p-5">
-          <p className="text-xs font-medium" style={{ color: "var(--text-muted)" }}>
-            Reviewed this month
-          </p>
-          {loading ? (
-            <div className="skeleton-shimmer mt-2 h-7 w-20" />
-          ) : (
-            <p
-              className="tabular-nums mt-1 text-2xl font-semibold"
-              style={{ color: "var(--text)" }}
-            >
-              {stats.reviewedCount} / {stats.total}
-            </p>
-          )}
-        </div>
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.div
+          key={month}
+          initial={{ opacity: 0, x: monthDirection * 12 }}
+          animate={{ opacity: 1, x: 0 }}
+          exit={{ opacity: 0, x: -monthDirection * 12 }}
+          transition={{ duration: 0.18, ease: EASE_OUT }}
+          className="space-y-6"
+        >
+          <motion.section
+            variants={staggerContainer}
+            initial="hidden"
+            animate="visible"
+            className="grid gap-4 sm:grid-cols-3"
+          >
+            <motion.div variants={staggerItem} className="card-surface p-5">
+              <p
+                className="text-xs font-medium"
+                style={{ color: "var(--text-muted)" }}
+              >
+                Reviewed this month
+              </p>
+              {loading ? (
+                <div className="skeleton-shimmer mt-2 h-7 w-20" />
+              ) : (
+                <>
+                  <p
+                    className="tabular-nums mt-1 text-2xl font-semibold"
+                    style={{ color: "var(--text)" }}
+                  >
+                    <CountUp value={stats.reviewedCount} /> / {stats.total}
+                  </p>
+                  <div
+                    className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full"
+                    style={{ backgroundColor: "var(--surface-subtle)" }}
+                  >
+                    <motion.div
+                      initial={{ width: 0 }}
+                      animate={{ width: `${stats.progressPct}%` }}
+                      transition={{ duration: 0.3, ease: EASE_OUT }}
+                      className="h-full rounded-full"
+                      style={{ backgroundColor: "var(--accent)" }}
+                    />
+                  </div>
+                </>
+              )}
+            </motion.div>
 
-        <div className="card-surface p-5">
-          <p className="text-xs font-medium" style={{ color: "var(--text-muted)" }}>
-            Still pending
-          </p>
-          {loading ? (
-            <div className="skeleton-shimmer mt-2 h-7 w-12" />
-          ) : (
-            <p
-              className="tabular-nums mt-1 text-2xl font-semibold"
-              style={{ color: "var(--text)" }}
-            >
-              {stats.pendingCount}
-            </p>
-          )}
-        </div>
+            <motion.div variants={staggerItem} className="card-surface p-5">
+              <p
+                className="text-xs font-medium"
+                style={{ color: "var(--text-muted)" }}
+              >
+                Still pending
+              </p>
+              {loading ? (
+                <div className="skeleton-shimmer mt-2 h-7 w-12" />
+              ) : (
+                <p
+                  className="tabular-nums mt-1 text-2xl font-semibold"
+                  style={{ color: "var(--text)" }}
+                >
+                  <CountUp value={stats.pendingCount} />
+                </p>
+              )}
+            </motion.div>
 
-        <div className="card-surface p-5">
-          <p className="text-xs font-medium" style={{ color: "var(--text-muted)" }}>
-            Team average
-          </p>
-          {loading ? (
-            <div className="skeleton-shimmer mt-2 h-7 w-14" />
-          ) : (
-            <p
-              className="tabular-nums mt-1 text-2xl font-semibold"
-              style={{ color: "var(--text)" }}
-            >
-              {stats.teamAvg}
-            </p>
-          )}
-        </div>
-      </section>
+            <motion.div variants={staggerItem} className="card-surface p-5">
+              <p
+                className="text-xs font-medium"
+                style={{ color: "var(--text-muted)" }}
+              >
+                Team average
+              </p>
+              {loading ? (
+                <div className="skeleton-shimmer mt-2 h-7 w-14" />
+              ) : (
+                <p
+                  className="tabular-nums mt-1 text-2xl font-semibold"
+                  style={{ color: "var(--text)" }}
+                >
+                  {stats.teamAvg > 0 ? (
+                    <CountUp value={stats.teamAvg} decimals={1} />
+                  ) : (
+                    "—"
+                  )}
+                </p>
+              )}
+            </motion.div>
+          </motion.section>
 
-      <div className="grid gap-6 lg:grid-cols-12 lg:items-start">
-        <div className="space-y-6 lg:col-span-8">
-          <ReviewForm
-            month={month}
-            employees={employees}
-            selectedEmployeeId={selectedEmployeeId}
-            onEmployeeChange={setSelectedEmployeeId}
-            onReviewSubmitted={(msg) => {
-              showToast("success", msg);
-              void fetchEmployees(month);
-            }}
-            onErrorToast={(msg) => showToast("error", msg)}
-          />
-          <HrQuestionBox />
-        </div>
+          <div className="grid gap-6 lg:grid-cols-12 lg:items-start">
+            <div className="space-y-6 lg:col-span-8">
+              <ReviewForm
+                month={month}
+                employees={employees}
+                selectedEmployeeId={selectedEmployeeId}
+                formFocusTrigger={formFocusTrigger}
+                onEmployeeChange={setSelectedEmployeeId}
+                onReviewSubmitted={(reviewId, name) => {
+                  toast.success(`Saved ${month} check-in for ${name}.`, {
+                    duration: 5000,
+                    action: {
+                      label: "Undo",
+                      onClick: () => void handleUndoReview(reviewId),
+                    },
+                  });
+                  void fetchEmployees(month);
+                }}
+                onErrorToast={(msg) => toast.error(msg)}
+              />
+              <HrQuestionBox />
+            </div>
 
-        <div className="lg:col-span-4">
-          <UnreviewedList
-            monthLabel={monthLabel}
-            employees={employees}
-            selectedEmployeeId={selectedEmployeeId}
-            loading={loading}
-            onSelectEmployee={setSelectedEmployeeId}
-          />
-        </div>
-      </div>
-
-      <Toast toast={toast} onDismiss={() => setToast(null)} />
+            <div className="space-y-6 lg:col-span-4">
+              <UnreviewedList
+                monthLabel={monthLabel}
+                employees={employees}
+                selectedEmployeeId={selectedEmployeeId}
+                loading={loading}
+                onSelectEmployee={(id) => {
+                  setSelectedEmployeeId(id);
+                  setFormFocusTrigger((t) => t + 1);
+                }}
+              />
+              <TeamOverviewChart data={stats.dimensions} loading={loading} />
+            </div>
+          </div>
+        </motion.div>
+      </AnimatePresence>
     </main>
   );
 }

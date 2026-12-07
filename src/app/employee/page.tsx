@@ -18,6 +18,7 @@ export default async function EmployeePage() {
     <div className="min-h-screen">
       <Navbar user={user} />
       <EmployeeDashboard
+        employeeId={user.id}
         employeeName={user.name}
         department={user.department}
       />

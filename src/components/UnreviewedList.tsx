@@ -1,6 +1,8 @@
 "use client";
 
+import { AnimatePresence, motion } from "framer-motion";
 import Avatar from "./Avatar";
+import { EASE_OUT } from "@/lib/motion";
 
 export interface EmployeeStatus {
   id: string;
@@ -87,46 +89,57 @@ export default function UnreviewedList({
               className="divide-y"
               style={{ borderColor: "var(--border)" }}
             >
-              {unreviewed.map((emp) => {
-                const isSelected = emp.id === selectedEmployeeId;
-                return (
-                  <li
-                    key={emp.id}
-                    style={{ borderColor: "var(--border)" }}
-                    className="flex items-center justify-between gap-2 py-2.5 first:pt-0 last:pb-0"
-                  >
-                    <div className="flex min-w-0 items-center gap-2.5">
-                      <Avatar name={emp.name} />
-                      <div className="min-w-0">
-                        <p
-                          className="truncate text-sm font-medium"
-                          style={{ color: "var(--text)" }}
-                        >
-                          {emp.name}
-                        </p>
-                        <p
-                          className="truncate text-xs"
-                          style={{ color: "var(--text-muted)" }}
-                        >
-                          {emp.department}
-                        </p>
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => onSelectEmployee(emp.id)}
-                      className="shrink-0 text-xs font-medium transition-colors"
-                      style={{
-                        color: isSelected
-                          ? "var(--text-muted)"
-                          : "var(--accent)",
-                      }}
+              <AnimatePresence initial={false}>
+                {unreviewed.map((emp) => {
+                  const isSelected = emp.id === selectedEmployeeId;
+                  return (
+                    <motion.li
+                      key={emp.id}
+                      layout
+                      initial={{ opacity: 0, y: 4 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, x: 12 }}
+                      transition={{ duration: 0.18, ease: EASE_OUT }}
+                      style={{ borderColor: "var(--border)" }}
+                      className="group flex items-center justify-between gap-2 py-2.5 first:pt-0 last:pb-0"
                     >
-                      {isSelected ? "Selected" : "Review"}
-                    </button>
-                  </li>
-                );
-              })}
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <Avatar name={emp.name} />
+                        <div className="min-w-0">
+                          <p
+                            className="truncate text-sm font-medium"
+                            style={{ color: "var(--text)" }}
+                          >
+                            {emp.name}
+                          </p>
+                          <p
+                            className="truncate text-xs"
+                            style={{ color: "var(--text-muted)" }}
+                          >
+                            {emp.department}
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => onSelectEmployee(emp.id)}
+                        className={`shrink-0 text-xs font-medium transition-opacity ${
+                          isSelected
+                            ? "opacity-100"
+                            : "opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
+                        }`}
+                        style={{
+                          color: isSelected
+                            ? "var(--text-muted)"
+                            : "var(--accent)",
+                        }}
+                      >
+                        {isSelected ? "Selected" : "Review"}
+                      </button>
+                    </motion.li>
+                  );
+                })}
+              </AnimatePresence>
             </ul>
           )}
 

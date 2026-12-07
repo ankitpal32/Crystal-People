@@ -24,7 +24,7 @@ Return JSON only with exact keys:
 {"summary": string, "actions": string[]}
 Provide 2-3 concrete, practical improvement actions (especially if any score is 3 or below). Keep the summary to 2-3 sentences.`;
 
-export async function GET() {
+export async function GET(req: Request) {
   const user = await getSessionUser();
   if (!user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -35,6 +35,9 @@ export async function GET() {
       { status: 403 }
     );
   }
+
+  const url = new URL(req.url);
+  const forceRefresh = url.searchParams.get("refresh") === "1";
 
   try {
     const supabase = getSupabaseClient();
@@ -60,19 +63,22 @@ export async function GET() {
     const latestReviewId = reviews[0].id;
 
     // Check cache first so page reloads do not re-call Gemini.
-    const { data: cached } = await supabase
-      .from("ai_summaries")
-      .select("summary, actions, created_at")
-      .eq("employee_id", user.id)
-      .eq("last_review_id", latestReviewId)
-      .maybeSingle();
+    if (!forceRefresh) {
+      const { data: cached } = await supabase
+        .from("ai_summaries")
+        .select("summary, actions, created_at")
+        .eq("employee_id", user.id)
+        .eq("last_review_id", latestReviewId)
+        .maybeSingle();
 
-    if (cached) {
-      return NextResponse.json({
-        summary: cached.summary,
-        actions: Array.isArray(cached.actions) ? cached.actions : [],
-        cached: true,
-      });
+      if (cached) {
+        return NextResponse.json({
+          summary: cached.summary,
+          actions: Array.isArray(cached.actions) ? cached.actions : [],
+          created_at: cached.created_at,
+          cached: true,
+        });
+      }
     }
 
     const compactHistory = reviews.map((r) => ({
@@ -107,12 +113,14 @@ export async function GET() {
       });
     }
 
+    const nowIso = new Date().toISOString();
     await supabase.from("ai_summaries").upsert(
       {
         employee_id: user.id,
         last_review_id: latestReviewId,
         summary: aiResult.data.summary,
         actions: aiResult.data.actions.slice(0, 3),
+        created_at: nowIso,
       },
       { onConflict: "employee_id,last_review_id" }
     );
@@ -120,6 +128,7 @@ export async function GET() {
     return NextResponse.json({
       summary: aiResult.data.summary,
       actions: aiResult.data.actions.slice(0, 3),
+      created_at: nowIso,
       cached: false,
     });
   } catch (err) {

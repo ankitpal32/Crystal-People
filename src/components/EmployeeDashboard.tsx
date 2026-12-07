@@ -1,8 +1,28 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useEffect, useMemo, useState } from "react";
+import { motion } from "framer-motion";
 import ReviewTimeline, { type ReviewItem } from "./ReviewTimeline";
 import TrendSummaryCard from "./TrendSummaryCard";
+import CountUp from "./CountUp";
+import { EASE_OUT, fadeRise } from "@/lib/motion";
+
+const EmployeeTrendChart = dynamic(() => import("./EmployeeTrendChart"), {
+  ssr: false,
+  loading: () => (
+    <div className="card-surface p-6">
+      <div className="skeleton-shimmer h-48 w-full" />
+    </div>
+  ),
+});
+
+function getTimeGreeting(): string {
+  const hour = new Date().getHours();
+  if (hour < 12) return "Good morning";
+  if (hour < 17) return "Good afternoon";
+  return "Good evening";
+}
 
 function Sparkline({ values }: { values: number[] }) {
   if (values.length < 2) return null;
@@ -14,8 +34,7 @@ function Sparkline({ values }: { values: number[] }) {
   const max = 5;
 
   const points = values.map((v, i) => {
-    const x =
-      pad + (i / (values.length - 1)) * (width - pad * 2);
+    const x = pad + (i / (values.length - 1)) * (width - pad * 2);
     const y =
       height - pad - ((v - min) / (max - min)) * (height - pad * 2);
     return `${x.toFixed(1)},${y.toFixed(1)}`;
@@ -31,34 +50,39 @@ function Sparkline({ values }: { values: number[] }) {
       aria-label="Recent average score trend"
       className="overflow-visible"
     >
-      <polyline
+      <motion.polyline
         fill="none"
         stroke="var(--accent)"
         strokeWidth="2"
         strokeLinecap="round"
         strokeLinejoin="round"
         points={points.join(" ")}
+        initial={{ pathLength: 0 }}
+        animate={{ pathLength: 1 }}
+        transition={{ duration: 0.45, ease: EASE_OUT }}
       />
-      <circle
-        cx={lastPoint[0]}
-        cy={lastPoint[1]}
-        r="3"
-        fill="var(--accent)"
-      />
+      <circle cx={lastPoint[0]} cy={lastPoint[1]} r="3" fill="var(--accent)" />
     </svg>
   );
 }
 
 export default function EmployeeDashboard({
+  employeeId,
   employeeName,
   department,
 }: {
+  employeeId: string;
   employeeName: string;
   department: string;
 }) {
   const [reviews, setReviews] = useState<ReviewItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [greeting, setGreeting] = useState("Hello");
+
+  useEffect(() => {
+    setGreeting(getTimeGreeting());
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -101,26 +125,32 @@ export default function EmployeeDashboard({
     const prev = reviews.length > 1 ? avgOf(reviews[1]) : null;
     const delta = prev !== null ? Number((latest - prev).toFixed(1)) : null;
 
-    // Chronological order for sparkline (last 6 months max)
     const sparkValues = reviews
       .slice(0, 6)
       .reverse()
       .map(avgOf);
 
-    return { latest: latest.toFixed(1), delta, sparkValues };
+    return { latest, delta, sparkValues };
   }, [reviews]);
 
+  const firstName = employeeName.split(" ")[0];
+
   return (
-    <main className="mx-auto max-w-[1100px] space-y-6 px-4 py-8 sm:px-6">
+    <motion.main
+      variants={fadeRise}
+      initial="hidden"
+      animate="visible"
+      className="mx-auto max-w-[1100px] space-y-6 px-4 py-8 sm:px-6"
+    >
       <div>
         <h1
           className="text-2xl font-semibold tracking-tight"
           style={{ color: "var(--text)" }}
         >
-          {employeeName}
+          {greeting}, {firstName}
         </h1>
         <p className="mt-1 text-sm" style={{ color: "var(--text-muted)" }}>
-          {department}
+          {employeeName} · {department}
         </p>
       </div>
 
@@ -153,7 +183,7 @@ export default function EmployeeDashboard({
                 className="tabular-nums mt-1 text-3xl font-semibold"
                 style={{ color: "var(--text)" }}
               >
-                {summary.latest}
+                <CountUp value={summary.latest} decimals={1} />
                 <span
                   className="ml-1 text-sm font-normal"
                   style={{ color: "var(--text-faint)" }}
@@ -186,7 +216,7 @@ export default function EmployeeDashboard({
                   ? `↑ +${summary.delta.toFixed(1)}`
                   : summary.delta < 0
                   ? `↓ ${summary.delta.toFixed(1)}`
-                  : "No change"}{" "}
+                  : "→ 0.0"}{" "}
                 vs last month
               </span>
             )}
@@ -196,9 +226,11 @@ export default function EmployeeDashboard({
         </section>
       )}
 
-      <TrendSummaryCard hasReviews={reviews.length > 0} />
+      <EmployeeTrendChart reviews={reviews} />
+
+      <TrendSummaryCard employeeId={employeeId} hasReviews={reviews.length > 0} />
 
       <ReviewTimeline reviews={reviews} loading={loading} />
-    </main>
+    </motion.main>
   );
 }

@@ -208,3 +208,42 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }
+
+export async function DELETE(req: NextRequest) {
+  const user = await getSessionUser();
+  if (!user) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  if (!isManagerRole(user.role)) {
+    return NextResponse.json(
+      { error: "Forbidden: only managers can undo reviews." },
+      { status: 403 }
+    );
+  }
+
+  const id = req.nextUrl.searchParams.get("id")?.trim();
+  if (!id) {
+    return NextResponse.json(
+      { error: "Review id is required." },
+      { status: 400 }
+    );
+  }
+
+  try {
+    const supabase = getSupabaseClient();
+    const { error } = await supabase
+      .from("reviews")
+      .delete()
+      .eq("id", id)
+      .eq("reviewer_id", user.id);
+
+    if (error) {
+      return NextResponse.json({ error: error.message }, { status: 500 });
+    }
+
+    return NextResponse.json({ deleted: true });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Server error";
+    return NextResponse.json({ error: message }, { status: 500 });
+  }
+}

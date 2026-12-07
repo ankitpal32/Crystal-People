@@ -2,13 +2,18 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { motion } from "framer-motion";
 import { DEMO_USERS } from "@/lib/users";
+import { fadeRise, shakeX } from "@/lib/motion";
 
 export default function LoginPage() {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [shakeKey, setShakeKey] = useState(0);
+  const [highlightFill, setHighlightFill] = useState(false);
   const [loading, setLoading] = useState(false);
 
   const managers = DEMO_USERS.filter((u) => u.role !== "employee");
@@ -29,14 +34,18 @@ export default function LoginPage() {
       const data = (await res.json()) as { redirectTo?: string; error?: string };
 
       if (!res.ok) {
-        setError(data.error || "Sign in failed.");
+        setError(
+          data.error || "That didn't match. Check your email or password."
+        );
+        setShakeKey((k) => k + 1);
         return;
       }
 
       router.push(data.redirectTo || "/");
       router.refresh();
     } catch {
-      setError("Network error while signing in.");
+      setError("Network error while signing in. Try again?");
+      setShakeKey((k) => k + 1);
     } finally {
       setLoading(false);
     }
@@ -51,11 +60,18 @@ export default function LoginPage() {
     setEmail(demoEmail);
     setPassword(demoPassword);
     setError(null);
+    setHighlightFill(true);
+    setTimeout(() => setHighlightFill(false), 380);
   }
 
   return (
     <main className="mx-auto flex min-h-screen max-w-[1100px] items-center px-4 py-10 sm:px-6">
-      <div className="grid w-full gap-10 md:grid-cols-12 md:items-start">
+      <motion.div
+        variants={fadeRise}
+        initial="hidden"
+        animate="visible"
+        className="grid w-full gap-10 md:grid-cols-12 md:items-start"
+      >
         <div className="md:col-span-5 md:pt-8">
           <p
             className="text-lg font-semibold tracking-tight"
@@ -71,8 +87,19 @@ export default function LoginPage() {
           </p>
         </div>
 
-        <div className="space-y-4 md:col-span-7 md:max-w-md md:justify-self-end md:w-full">
-          <section className="card-surface p-6 sm:p-8">
+        <div className="space-y-4 md:col-span-7 md:w-full md:max-w-md md:justify-self-end">
+          <motion.section
+            key={shakeKey}
+            variants={shakeX}
+            initial="idle"
+            animate={shakeKey > 0 ? "shake" : "idle"}
+            className="card-surface p-6 transition-all duration-200 sm:p-8"
+            style={{
+              boxShadow: highlightFill
+                ? "0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent)"
+                : "var(--shadow-card)",
+            }}
+          >
             <h1
               className="text-xl font-semibold tracking-tight"
               style={{ color: "var(--text)" }}
@@ -108,15 +135,26 @@ export default function LoginPage() {
                 >
                   Password
                 </label>
-                <input
-                  id="password"
-                  type="password"
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="crystal123"
-                  className="control-input mt-1.5 w-full px-3 text-sm"
-                />
+                <div className="relative mt-1.5">
+                  <input
+                    id="password"
+                    type={showPassword ? "text" : "password"}
+                    required
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="crystal123"
+                    className="control-input w-full pr-14 pl-3 text-sm"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((s) => !s)}
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    className="absolute top-1/2 right-2 -translate-y-1/2 rounded px-2 py-1 text-xs font-medium"
+                    style={{ color: "var(--text-muted)" }}
+                  >
+                    {showPassword ? "Hide" : "Show"}
+                  </button>
+                </div>
               </div>
 
               {error && (
@@ -134,9 +172,10 @@ export default function LoginPage() {
                 </p>
               )}
 
-              <button
+              <motion.button
                 type="submit"
                 disabled={loading}
+                whileTap={{ scale: 0.98 }}
                 className="btn-primary w-full"
               >
                 {loading && (
@@ -146,9 +185,9 @@ export default function LoginPage() {
                   />
                 )}
                 {loading ? "Signing in..." : "Sign in"}
-              </button>
+              </motion.button>
             </form>
-          </section>
+          </motion.section>
 
           <section className="card-surface p-5">
             <div className="flex items-center justify-between">
@@ -158,10 +197,7 @@ export default function LoginPage() {
               >
                 Demo accounts
               </h2>
-              <span
-                className="text-xs"
-                style={{ color: "var(--text-muted)" }}
-              >
+              <span className="text-xs" style={{ color: "var(--text-muted)" }}>
                 Click a row to fill
               </span>
             </div>
@@ -190,12 +226,12 @@ export default function LoginPage() {
                 <li
                   key={u.id}
                   style={{ borderColor: "var(--border)" }}
-                  className="py-1.5 first:pt-0 last:pb-0"
+                  className="py-1 first:pt-0 last:pb-0"
                 >
                   <button
                     type="button"
                     onClick={() => fillCredentials(u.email, u.password)}
-                    className="flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-stone-100/70"
+                    className="flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-stone-100/70 dark:hover:bg-stone-800/60"
                   >
                     <div className="min-w-0">
                       <p
@@ -233,7 +269,7 @@ export default function LoginPage() {
             </ul>
           </section>
         </div>
-      </div>
+      </motion.div>
     </main>
   );
 }

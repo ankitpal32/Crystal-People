@@ -1,7 +1,11 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import EmployeeCombobox from "./EmployeeCombobox";
+import ScoreBadge from "./ScoreBadge";
 import type { EmployeeStatus } from "./UnreviewedList";
+import { slideDown } from "@/lib/motion";
 
 interface ConsistencyWarning {
   consistent: boolean;
@@ -20,24 +24,72 @@ interface ReviewFormProps {
   month: string;
   employees: EmployeeStatus[];
   selectedEmployeeId: string;
+  formFocusTrigger: number;
   onEmployeeChange: (id: string) => void;
-  onReviewSubmitted: (message: string) => void;
+  onReviewSubmitted: (reviewId: string, employeeName: string) => void;
   onErrorToast: (message: string) => void;
+}
+
+const SCORE_TOOLTIPS: Record<string, Record<number, string>> = {
+  output: {
+    1: "Needs frequent rework",
+    2: "Inconsistent quality",
+    3: "Meets expectations",
+    4: "Reliable, clean output",
+    5: "Sets the quality bar",
+  },
+  attendance: {
+    1: "Frequent unscheduled absences",
+    2: "Occasional lateness or misses",
+    3: "Generally on time",
+    4: "Dependable availability",
+    5: "Always punctual and present",
+  },
+  teamwork: {
+    1: "Struggles to collaborate",
+    2: "Needs prompting to share",
+    3: "Works fine with others",
+    4: "Helpful and proactive",
+    5: "Lifts the whole team",
+  },
+};
+
+function getScoreColors(score: number) {
+  if (score <= 2) {
+    return { bg: "var(--score-low-bg)", text: "var(--score-low-text)" };
+  }
+  if (score === 3) {
+    return { bg: "var(--score-mid-bg)", text: "var(--score-mid-text)" };
+  }
+  return { bg: "var(--score-high-bg)", text: "var(--score-high-text)" };
+}
+
+function getCommentQuality(text: string): { label: string; color: string } {
+  const len = text.trim().length;
+  if (len < 15) return { label: "Too short", color: "var(--score-low-text)" };
+  if (len < 45)
+    return { label: "Getting specific", color: "var(--score-mid-text)" };
+  return { label: "Specific", color: "var(--score-high-text)" };
 }
 
 function ScoreRow({
   id,
+  dimensionKey,
   label,
   hint,
   value,
   onChange,
 }: {
   id: string;
+  dimensionKey: "output" | "attendance" | "teamwork";
   label: string;
   hint: string;
   value: number;
   onChange: (val: number) => void;
 }) {
+  const [hoveredScore, setHoveredScore] = useState<number | null>(null);
+  const tooltips = SCORE_TOOLTIPS[dimensionKey];
+
   function handleKeyDown(e: React.KeyboardEvent, score: number) {
     if (e.key === "ArrowRight" || e.key === "ArrowUp") {
       e.preventDefault();
@@ -49,7 +101,7 @@ function ScoreRow({
   }
 
   return (
-    <div className="flex flex-col gap-2.5 py-3 sm:flex-row sm:items-center sm:justify-between">
+    <div className="flex flex-col gap-2.5 py-3.5 sm:flex-row sm:items-center sm:justify-between">
       <div>
         <label
           id={`${id}-label`}
@@ -66,31 +118,62 @@ function ScoreRow({
       <div
         role="radiogroup"
         aria-labelledby={`${id}-label`}
-        className="flex items-center gap-1.5"
+        className="flex flex-wrap items-center gap-1.5"
       >
         {[1, 2, 3, 4, 5].map((score) => {
           const active = value === score;
+          const colors = getScoreColors(score);
+          const showTooltip = hoveredScore === score;
+
           return (
-            <button
-              key={score}
-              type="button"
-              role="radio"
-              aria-checked={active}
-              tabIndex={active ? 0 : -1}
-              onClick={() => onChange(score)}
-              onKeyDown={(e) => handleKeyDown(e, score)}
-              className="tabular-nums flex h-9 w-9 items-center justify-center text-sm font-medium transition-colors focus-visible:outline-none"
-              style={{
-                borderRadius: "var(--radius-control)",
-                backgroundColor: active ? "var(--accent)" : "var(--surface)",
-                color: active ? "#ffffff" : "var(--text)",
-                border: active
-                  ? "1px solid var(--accent)"
-                  : "1px solid var(--border-strong)",
-              }}
-            >
-              {score}
-            </button>
+            <div key={score} className="relative">
+              <button
+                type="button"
+                role="radio"
+                aria-checked={active}
+                tabIndex={active ? 0 : -1}
+                onClick={() => onChange(score)}
+                onKeyDown={(e) => handleKeyDown(e, score)}
+                onMouseEnter={() => setHoveredScore(score)}
+                onMouseLeave={() => setHoveredScore(null)}
+                className="tabular-nums relative flex h-9 w-9 items-center justify-center text-sm font-medium transition-colors focus-visible:outline-none"
+                style={{
+                  borderRadius: "var(--radius-control)",
+                  color: active ? colors.text : "var(--text)",
+                  border: active
+                    ? "1px solid transparent"
+                    : "1px solid var(--border-strong)",
+                  backgroundColor: "var(--surface)",
+                }}
+              >
+                {active && (
+                  <motion.span
+                    layoutId={`score-pill-${id}`}
+                    transition={{ type: "spring", stiffness: 450, damping: 32 }}
+                    className="absolute inset-0"
+                    style={{
+                      backgroundColor: colors.bg,
+                      borderRadius: "var(--radius-control)",
+                    }}
+                  />
+                )}
+                <span className="relative z-10">{score}</span>
+              </button>
+
+              {showTooltip && (
+                <div
+                  role="tooltip"
+                  className="pointer-events-none absolute bottom-full left-1/2 z-20 mb-1.5 -translate-x-1/2 whitespace-nowrap px-2 py-1 text-[11px] shadow-sm"
+                  style={{
+                    backgroundColor: "var(--text)",
+                    color: "var(--surface)",
+                    borderRadius: "6px",
+                  }}
+                >
+                  {score} = {tooltips[score]}
+                </div>
+              )}
+            </div>
           );
         })}
       </div>
@@ -102,35 +185,87 @@ export default function ReviewForm({
   month,
   employees,
   selectedEmployeeId,
+  formFocusTrigger,
   onEmployeeChange,
   onReviewSubmitted,
   onErrorToast,
 }: ReviewFormProps) {
-  const [search, setSearch] = useState("");
+  const prefersReduced = useReducedMotion();
+  const commentRef = useRef<HTMLTextAreaElement>(null);
+  const sectionRef = useRef<HTMLElement>(null);
+
   const [outputQuality, setOutputQuality] = useState(4);
   const [attendance, setAttendance] = useState(4);
   const [teamwork, setTeamwork] = useState(4);
   const [comment, setComment] = useState("");
+
   const [submitting, setSubmitting] = useState(false);
+  const [savedCheck, setSavedCheck] = useState(false);
+
   const [checkingConsistency, setCheckingConsistency] = useState(false);
-  const [consistencyWarning, setConsistencyWarning] =
+  const [consistencyResult, setConsistencyResult] =
     useState<ConsistencyWarning | null>(null);
+  const [confirmOverride, setConfirmOverride] = useState(false);
+
   const [rewriting, setRewriting] = useState(false);
   const [rewriteSuggestion, setRewriteSuggestion] =
     useState<RewriteSuggestion | null>(null);
   const [inlineError, setInlineError] = useState<string | null>(null);
 
-  const filteredEmployees = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    if (!q) return employees;
-    return employees.filter(
-      (e) =>
-        e.name.toLowerCase().includes(q) ||
-        e.department.toLowerCase().includes(q)
-    );
-  }, [employees, search]);
-
   const selectedEmployee = employees.find((e) => e.id === selectedEmployeeId);
+  const liveAverage = (outputQuality + attendance + teamwork) / 3;
+  const quality = getCommentQuality(comment);
+
+  useEffect(() => {
+    if (formFocusTrigger > 0) {
+      sectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      setTimeout(() => commentRef.current?.focus(), 250);
+    }
+  }, [formFocusTrigger]);
+
+  // Debounced automatic consistency check once comment is meaningful.
+  useEffect(() => {
+    const trimmed = comment.trim();
+    if (trimmed.length < 12) {
+      setConsistencyResult(null);
+      setConfirmOverride(false);
+      return;
+    }
+
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      setCheckingConsistency(true);
+      setConfirmOverride(false);
+      try {
+        const res = await fetch("/api/ai/consistency", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            output_quality: outputQuality,
+            attendance,
+            teamwork,
+            comment: trimmed,
+          }),
+        });
+        if (!res.ok) return;
+        const json = (await res.json()) as ConsistencyWarning & {
+          fallback?: boolean;
+        };
+        if (!cancelled && !json.fallback) {
+          setConsistencyResult(json);
+        }
+      } catch {
+        // Silent fallback if AI is unavailable.
+      } finally {
+        if (!cancelled) setCheckingConsistency(false);
+      }
+    }, 1200);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [outputQuality, attendance, teamwork, comment]);
 
   async function saveReview(aiFlag: ConsistencyWarning | null) {
     setInlineError(null);
@@ -151,22 +286,29 @@ export default function ReviewForm({
         }),
       });
 
-      const data = (await res.json()) as { error?: string };
-      if (!res.ok) {
-        const msg = data.error || "Could not save review.";
+      const data = (await res.json()) as {
+        review?: { id: string };
+        error?: string;
+      };
+      if (!res.ok || !data.review) {
+        const msg = data.error || "That didn't save. Try again?";
         setInlineError(msg);
         onErrorToast(msg);
         return;
       }
 
+      setSavedCheck(true);
+      setTimeout(() => setSavedCheck(false), 600);
       setComment("");
-      setConsistencyWarning(null);
+      setConsistencyResult(null);
+      setConfirmOverride(false);
       setRewriteSuggestion(null);
       onReviewSubmitted(
-        `Saved ${month} check-in for ${selectedEmployee?.name ?? "employee"}.`
+        data.review.id,
+        selectedEmployee?.name ?? "employee"
       );
     } catch {
-      const msg = "Network error while saving review.";
+      const msg = "That didn't save. Try again?";
       setInlineError(msg);
       onErrorToast(msg);
     } finally {
@@ -188,30 +330,13 @@ export default function ReviewForm({
       return;
     }
 
-    setCheckingConsistency(true);
-    try {
-      const res = await fetch("/api/ai/consistency", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          output_quality: outputQuality,
-          attendance,
-          teamwork,
-          comment: trimmed,
-        }),
-      });
-
-      if (res.ok) {
-        const check = (await res.json()) as ConsistencyWarning;
-        if (!check.consistent) {
-          setConsistencyWarning(check);
-          return;
-        }
+    if (consistencyResult && !consistencyResult.consistent) {
+      if (!confirmOverride) {
+        setConfirmOverride(true);
+        return;
       }
-    } catch {
-      // Proceed to save if AI check is unavailable.
-    } finally {
-      setCheckingConsistency(false);
+      await saveReview(consistencyResult);
+      return;
     }
 
     await saveReview(null);
@@ -251,65 +376,49 @@ export default function ReviewForm({
     }
   }
 
-  const busy = submitting || checkingConsistency;
+  function applySuggestionWithTypewriter(text: string) {
+    setRewriteSuggestion(null);
+    if (prefersReduced) {
+      setComment(text);
+      return;
+    }
+    let idx = 0;
+    setComment("");
+    const step = Math.max(1, Math.ceil(text.length / 22));
+    const timer = setInterval(() => {
+      idx += step;
+      setComment(text.slice(0, idx));
+      if (idx >= text.length) {
+        clearInterval(timer);
+      }
+    }, 14);
+  }
+
+  const showWarning = Boolean(
+    consistencyResult && !consistencyResult.consistent
+  );
 
   return (
-    <section className="card-surface p-6 sm:p-8">
-      <h2
-        className="text-base font-semibold"
-        style={{ color: "var(--text)" }}
-      >
-        New review
-      </h2>
+    <section ref={sectionRef} className="card-surface p-6 sm:p-8">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2
+          className="text-base font-semibold"
+          style={{ color: "var(--text)" }}
+        >
+          New review
+        </h2>
+        <ScoreBadge label="Average:" score={liveAverage} />
+      </div>
 
       <form onSubmit={handleSubmit} className="mt-5 space-y-6">
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div>
-            <label
-              htmlFor="employee-search"
-              className="block text-[13px] font-medium"
-              style={{ color: "var(--text-muted)" }}
-            >
-              Find employee
-            </label>
-            <input
-              id="employee-search"
-              type="search"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search name or department..."
-              className="control-input mt-1.5 w-full px-3 text-sm"
-            />
-          </div>
-
-          <div>
-            <label
-              htmlFor="employee"
-              className="block text-[13px] font-medium"
-              style={{ color: "var(--text-muted)" }}
-            >
-              Employee
-            </label>
-            <select
-              id="employee"
-              value={selectedEmployeeId}
-              onChange={(e) => {
-                setInlineError(null);
-                setConsistencyWarning(null);
-                onEmployeeChange(e.target.value);
-              }}
-              className="control-input mt-1.5 w-full px-3 text-sm"
-            >
-              <option value="">Select an employee...</option>
-              {filteredEmployees.map((emp) => (
-                <option key={emp.id} value={emp.id}>
-                  {emp.name} ({emp.department})
-                  {emp.reviewed ? " — Reviewed" : ""}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
+        <EmployeeCombobox
+          employees={employees}
+          selectedId={selectedEmployeeId}
+          onSelect={(id) => {
+            setInlineError(null);
+            onEmployeeChange(id);
+          }}
+        />
 
         {selectedEmployee?.reviewed && (
           <p
@@ -335,45 +444,66 @@ export default function ReviewForm({
         >
           <ScoreRow
             id="output-quality"
+            dimensionKey="output"
             label="Output quality"
             hint="Quality and accuracy of work"
             value={outputQuality}
-            onChange={(v) => {
-              setOutputQuality(v);
-              setConsistencyWarning(null);
-            }}
+            onChange={setOutputQuality}
           />
           <ScoreRow
             id="attendance"
+            dimensionKey="attendance"
             label="Attendance"
             hint="Punctuality and availability"
             value={attendance}
-            onChange={(v) => {
-              setAttendance(v);
-              setConsistencyWarning(null);
-            }}
+            onChange={setAttendance}
           />
           <ScoreRow
             id="teamwork"
+            dimensionKey="teamwork"
             label="Teamwork"
             hint="Collaboration and communication"
             value={teamwork}
-            onChange={(v) => {
-              setTeamwork(v);
-              setConsistencyWarning(null);
-            }}
+            onChange={setTeamwork}
           />
         </div>
 
         <div>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <label
-              htmlFor="comment"
-              className="block text-[13px] font-medium"
-              style={{ color: "var(--text-muted)" }}
-            >
-              Comment
-            </label>
+            <div className="flex items-center gap-2">
+              <label
+                htmlFor="comment"
+                className="block text-[13px] font-medium"
+                style={{ color: "var(--text-muted)" }}
+              >
+                Comment
+              </label>
+              {checkingConsistency ? (
+                <span
+                  className="skeleton-shimmer px-2 py-0.5 text-[11px] font-medium"
+                  style={{
+                    color: "var(--text-muted)",
+                    borderRadius: "var(--radius-pill)",
+                  }}
+                >
+                  Checking...
+                </span>
+              ) : (
+                consistencyResult?.consistent && (
+                  <span
+                    className="px-2 py-0.5 text-[11px] font-medium"
+                    style={{
+                      backgroundColor: "var(--score-high-bg)",
+                      color: "var(--score-high-text)",
+                      borderRadius: "var(--radius-pill)",
+                    }}
+                  >
+                    Looks consistent
+                  </span>
+                )
+              )}
+            </div>
+
             <button
               type="button"
               onClick={handleSuggestRewrite}
@@ -387,12 +517,10 @@ export default function ReviewForm({
 
           <textarea
             id="comment"
+            ref={commentRef}
             rows={4}
             value={comment}
-            onChange={(e) => {
-              setComment(e.target.value);
-              setConsistencyWarning(null);
-            }}
+            onChange={(e) => setComment(e.target.value)}
             placeholder="Share concrete observations from this month..."
             className="mt-1.5 w-full p-3 text-sm transition-colors focus:outline-none"
             style={{
@@ -402,134 +530,168 @@ export default function ReviewForm({
               color: "var(--text)",
             }}
           />
-          <p
-            className="tabular-nums mt-1 text-right text-xs"
-            style={{ color: "var(--text-faint)" }}
-          >
-            {comment.trim().length} / 2000
-          </p>
 
-          {rewriteSuggestion && (
-            <div
-              aria-live="polite"
-              className="mt-2.5 p-3.5 text-sm"
-              style={{
-                backgroundColor: "var(--surface-subtle)",
-                border: "1px solid var(--border)",
-                borderRadius: "var(--radius-control)",
-              }}
-            >
-              {rewriteSuggestion.rewrite ? (
-                <>
-                  <p
-                    className="text-xs font-medium"
-                    style={{ color: "var(--text-muted)" }}
-                  >
-                    Suggested rewrite — {rewriteSuggestion.reason}
-                  </p>
-                  <p className="mt-1.5 text-sm" style={{ color: "var(--text)" }}>
-                    {rewriteSuggestion.rewrite}
-                  </p>
-                  <div className="mt-3 flex gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setComment(rewriteSuggestion.rewrite);
-                        setRewriteSuggestion(null);
-                      }}
-                      className="btn-primary h-8 px-3 text-xs"
+          <div className="mt-1 flex items-center justify-between text-xs">
+            <span style={{ color: quality.color }}>{quality.label}</span>
+            <span className="tabular-nums" style={{ color: "var(--text-faint)" }}>
+              {comment.trim().length} / 2000
+            </span>
+          </div>
+
+          <AnimatePresence>
+            {rewriteSuggestion && (
+              <motion.div
+                variants={slideDown}
+                initial="hidden"
+                animate="visible"
+                exit="exit"
+                aria-live="polite"
+                className="mt-2.5 overflow-hidden p-3.5 text-sm"
+                style={{
+                  backgroundColor: "var(--surface-subtle)",
+                  border: "1px solid var(--border)",
+                  borderRadius: "var(--radius-control)",
+                }}
+              >
+                {rewriteSuggestion.rewrite ? (
+                  <>
+                    <p
+                      className="text-xs font-medium"
+                      style={{ color: "var(--text-muted)" }}
                     >
-                      Use suggestion
-                    </button>
+                      Suggested rewrite — {rewriteSuggestion.reason}
+                    </p>
+                    <p
+                      className="mt-1.5 text-sm"
+                      style={{ color: "var(--text)" }}
+                    >
+                      {rewriteSuggestion.rewrite}
+                    </p>
+                    <div className="mt-3 flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          applySuggestionWithTypewriter(
+                            rewriteSuggestion.rewrite
+                          )
+                        }
+                        className="btn-primary h-8 px-3 text-xs"
+                      >
+                        Use this
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setRewriteSuggestion(null)}
+                        className="btn-secondary h-8 px-3 text-xs"
+                      >
+                        Dismiss
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <div className="flex items-center justify-between text-xs">
+                    <span style={{ color: "var(--text-muted)" }}>
+                      {rewriteSuggestion.reason ||
+                        "Your comment looks specific."}
+                    </span>
                     <button
                       type="button"
                       onClick={() => setRewriteSuggestion(null)}
-                      className="btn-secondary h-8 px-3 text-xs"
+                      className="btn-ghost h-7 text-xs"
                     >
-                      Ignore
+                      Dismiss
                     </button>
                   </div>
-                </>
-              ) : (
-                <div className="flex items-center justify-between text-xs">
-                  <span style={{ color: "var(--text-muted)" }}>
-                    {rewriteSuggestion.reason || "Your comment looks specific."}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setRewriteSuggestion(null)}
-                    className="btn-ghost h-7 text-xs"
-                  >
-                    Dismiss
-                  </button>
-                </div>
-              )}
-            </div>
-          )}
+                )}
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
 
-        {consistencyWarning && (
-          <div
-            role="status"
-            aria-live="polite"
-            className="p-4 text-sm"
-            style={{
-              backgroundColor: "var(--warn-bg)",
-              border: "1px solid var(--border)",
-              borderLeft: "3px solid var(--warn-border)",
-              borderRadius: "var(--radius-control)",
-            }}
-          >
-            <div className="flex items-center justify-between gap-2">
+        <AnimatePresence>
+          {showWarning && consistencyResult && (
+            <motion.div
+              variants={slideDown}
+              initial="hidden"
+              animate="visible"
+              exit="exit"
+              role="status"
+              aria-live="polite"
+              className="overflow-hidden p-4 text-sm"
+              style={{
+                backgroundColor: "var(--warn-bg)",
+                border: "1px solid var(--border)",
+                borderLeft: "3px solid var(--warn-border)",
+                borderRadius: "var(--radius-control)",
+              }}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <p
+                  className="text-sm font-semibold"
+                  style={{ color: "var(--warn-text)" }}
+                >
+                  Scores and comment don&apos;t quite match
+                </p>
+                <span
+                  className="px-2 py-0.5 text-[11px] font-medium"
+                  style={{
+                    backgroundColor: "var(--surface)",
+                    color: "var(--text-muted)",
+                    border: "1px solid var(--border)",
+                    borderRadius: "var(--radius-pill)",
+                  }}
+                >
+                  AI check
+                </span>
+              </div>
               <p
-                className="text-sm font-semibold"
-                style={{ color: "var(--warn-text)" }}
+                className="mt-1.5 text-[13px]"
+                style={{ color: "var(--text)" }}
               >
-                Scores and comment don&apos;t quite match
+                {consistencyResult.issue}
               </p>
-              <span
-                className="px-2 py-0.5 text-[11px] font-medium"
-                style={{
-                  backgroundColor: "var(--surface)",
-                  color: "var(--text-muted)",
-                  border: "1px solid var(--border)",
-                  borderRadius: "var(--radius-pill)",
-                }}
-              >
-                AI check
-              </span>
-            </div>
-            <p className="mt-1.5 text-[13px]" style={{ color: "var(--text)" }}>
-              {consistencyWarning.issue}
-            </p>
-            {consistencyWarning.suggestion && (
-              <p
-                className="mt-1 text-xs"
-                style={{ color: "var(--text-muted)" }}
-              >
-                {consistencyWarning.suggestion}
-              </p>
-            )}
-            <div className="mt-3.5 flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() => setConsistencyWarning(null)}
-                className="btn-secondary"
-              >
-                Edit review
-              </button>
-              <button
-                type="button"
-                disabled={submitting}
-                onClick={() => void saveReview(consistencyWarning)}
-                className="btn-primary"
-                style={{ backgroundColor: "var(--warn-border)" }}
-              >
-                {submitting ? "Saving..." : "Submit anyway"}
-              </button>
-            </div>
-          </div>
-        )}
+              {consistencyResult.suggestion && (
+                <p
+                  className="mt-1 text-xs"
+                  style={{ color: "var(--text-muted)" }}
+                >
+                  {consistencyResult.suggestion}
+                </p>
+              )}
+              <div className="mt-3.5 flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setConfirmOverride(false);
+                    commentRef.current?.focus();
+                  }}
+                  className="btn-secondary"
+                >
+                  Edit review
+                </button>
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={() => {
+                    if (!confirmOverride) {
+                      setConfirmOverride(true);
+                      return;
+                    }
+                    void saveReview(consistencyResult);
+                  }}
+                  className="btn-primary"
+                  style={{ backgroundColor: "var(--warn-border)" }}
+                >
+                  {submitting
+                    ? "Saving..."
+                    : confirmOverride
+                    ? "Click again to confirm"
+                    : "Submit anyway"}
+                </button>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
         {inlineError && (
           <p
@@ -547,19 +709,24 @@ export default function ReviewForm({
         )}
 
         <div className="flex justify-end">
-          <button type="submit" disabled={busy} className="btn-primary">
-            {busy && (
+          <motion.button
+            type="submit"
+            disabled={submitting}
+            whileTap={{ scale: 0.98 }}
+            className="btn-primary"
+          >
+            {submitting && (
               <span
                 aria-hidden="true"
                 className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white border-t-transparent"
               />
             )}
-            {checkingConsistency
-              ? "Checking..."
+            {savedCheck
+              ? "Saved"
               : submitting
               ? "Saving..."
               : "Submit review"}
-          </button>
+          </motion.button>
         </div>
       </form>
     </section>

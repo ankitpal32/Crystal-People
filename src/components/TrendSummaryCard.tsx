@@ -1,60 +1,109 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { motion } from "framer-motion";
+import { fadeRise } from "@/lib/motion";
 
 interface TrendSummaryData {
   summary: string | null;
   actions: string[];
+  created_at?: string;
   cached: boolean;
   fallback?: boolean;
 }
 
+function formatGeneratedAt(iso?: string): string {
+  if (!iso) return "Generated from your last 3 reviews";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "Generated from your last 3 reviews";
+  return `Last generated ${date.toLocaleDateString("en-IN", {
+    day: "numeric",
+    month: "short",
+  })}`;
+}
+
 export default function TrendSummaryCard({
+  employeeId,
   hasReviews,
 }: {
+  employeeId: string;
   hasReviews: boolean;
 }) {
   const [data, setData] = useState<TrendSummaryData | null>(null);
   const [loading, setLoading] = useState(false);
+  const [checkedActions, setCheckedActions] = useState<Record<string, boolean>>(
+    {}
+  );
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(`crystal_actions_${employeeId}`);
+      if (saved) setCheckedActions(JSON.parse(saved));
+    } catch {
+      // Ignore storage errors.
+    }
+  }, [employeeId]);
+
+  const loadSummary = useCallback(async (refresh = false) => {
+    setLoading(true);
+    try {
+      const url = refresh ? "/api/ai/summary?refresh=1" : "/api/ai/summary";
+      const res = await fetch(url);
+      if (!res.ok) return;
+      const json = (await res.json()) as TrendSummaryData;
+      setData(json);
+    } catch {
+      // Keep timeline usable if summary fails.
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
     if (!hasReviews) return;
-    let cancelled = false;
+    void loadSummary(false);
+  }, [hasReviews, loadSummary]);
 
-    async function loadSummary() {
-      setLoading(true);
+  function toggleAction(action: string) {
+    setCheckedActions((prev) => {
+      const next = { ...prev, [action]: !prev[action] };
       try {
-        const res = await fetch("/api/ai/summary");
-        if (!res.ok) return;
-        const json = (await res.json()) as TrendSummaryData;
-        if (!cancelled) setData(json);
+        localStorage.setItem(
+          `crystal_actions_${employeeId}`,
+          JSON.stringify(next)
+        );
       } catch {
-        // Keep timeline usable if summary fails.
-      } finally {
-        if (!cancelled) setLoading(false);
+        // Ignore storage errors.
       }
-    }
-
-    void loadSummary();
-    return () => {
-      cancelled = true;
-    };
-  }, [hasReviews]);
+      return next;
+    });
+  }
 
   if (!hasReviews) return null;
 
   return (
     <section className="card-surface p-6">
-      <div className="flex items-center justify-between gap-2">
-        <h2
-          className="text-base font-semibold"
-          style={{ color: "var(--text)" }}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2
+            className="text-base font-semibold"
+            style={{ color: "var(--text)" }}
+          >
+            Your trend
+          </h2>
+          <p className="text-xs" style={{ color: "var(--text-faint)" }}>
+            {formatGeneratedAt(data?.created_at)}
+          </p>
+        </div>
+
+        <button
+          type="button"
+          disabled={loading}
+          onClick={() => void loadSummary(true)}
+          className="btn-secondary h-8 px-3 text-xs"
         >
-          Your trend
-        </h2>
-        <span className="text-xs" style={{ color: "var(--text-faint)" }}>
-          Generated from your last 3 reviews
-        </span>
+          {loading ? "Refreshing..." : "Regenerate"}
+        </button>
       </div>
 
       {loading ? (
@@ -64,24 +113,45 @@ export default function TrendSummaryCard({
           <div className="skeleton-shimmer mt-3 h-3.5 w-2/3" />
         </div>
       ) : data?.summary ? (
-        <div className="mt-3 space-y-4">
+        <motion.div
+          variants={fadeRise}
+          initial="hidden"
+          animate="visible"
+          className="mt-4 space-y-4"
+        >
           <p
             className="text-[15px] leading-relaxed"
             style={{ color: "var(--text)" }}
           >
             {data.summary}
           </p>
+
           {data.actions.length > 0 && (
-            <ul
-              className="list-disc space-y-1.5 pl-5 text-sm"
-              style={{ color: "var(--text-muted)" }}
-            >
-              {data.actions.map((action, i) => (
-                <li key={i}>{action}</li>
-              ))}
+            <ul className="space-y-2">
+              {data.actions.map((action, i) => {
+                const checked = Boolean(checkedActions[action]);
+                return (
+                  <li key={i}>
+                    <label className="flex cursor-pointer items-start gap-2.5 text-sm">
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => toggleAction(action)}
+                        className="mt-1 h-4 w-4 rounded accent-teal-700"
+                      />
+                      <span
+                        className={checked ? "line-through opacity-60" : ""}
+                        style={{ color: "var(--text-muted)" }}
+                      >
+                        {action}
+                      </span>
+                    </label>
+                  </li>
+                );
+              })}
             </ul>
           )}
-        </div>
+        </motion.div>
       ) : (
         <p className="mt-3 text-sm" style={{ color: "var(--text-muted)" }}>
           Trend summary is unavailable right now.
