@@ -36,12 +36,16 @@ export async function POST(req: NextRequest) {
       redirectTo,
     });
 
+    const isHttps =
+      req.nextUrl.protocol === "https:" ||
+      req.headers.get("x-forwarded-proto") === "https";
+
     response.cookies.set(SESSION_COOKIE_NAME, JSON.stringify({ id: user.id }), {
       httpOnly: true,
       sameSite: "lax",
       path: "/",
       maxAge: 60 * 60 * 24 * 7,
-      secure: process.env.NODE_ENV === "production",
+      secure: isHttps,
     });
 
     return response;
