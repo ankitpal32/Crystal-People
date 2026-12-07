@@ -31,6 +31,71 @@ function normalizeMonth(raw: unknown): string | null {
   return `${match[1]}-${match[2]}-01`;
 }
 
+export async function GET(req: NextRequest) {
+  const user = await getSessionUser();
+  if (!user) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const requestedEmployeeId = req.nextUrl.searchParams
+    .get("employee_id")
+    ?.trim();
+
+  if (!isManagerRole(user.role)) {
+    if (requestedEmployeeId && requestedEmployeeId !== user.id) {
+      return NextResponse.json(
+        { error: "Forbidden: you can only view your own reviews." },
+        { status: 403 }
+      );
+    }
+  }
+
+  const targetEmployeeId = isManagerRole(user.role)
+    ? requestedEmployeeId || null
+    : user.id;
+
+  const monthParam = req.nextUrl.searchParams.get("month");
+  const normalizedMonth = monthParam ? normalizeMonth(monthParam) : null;
+  if (monthParam && !normalizedMonth) {
+    return NextResponse.json(
+      { error: "Invalid month format. Expected YYYY-MM." },
+      { status: 400 }
+    );
+  }
+
+  try {
+    const supabase = getSupabaseClient();
+    let query = supabase
+      .from("reviews")
+      .select(
+        "id, employee_id, reviewer_id, month, output_quality, attendance, teamwork, comment, ai_flag, created_at"
+      )
+      .order("month", { ascending: false });
+
+    if (targetEmployeeId) {
+      query = query.eq("employee_id", targetEmployeeId);
+    }
+    if (normalizedMonth) {
+      query = query.eq("month", normalizedMonth);
+    }
+
+    const { data, error } = await query;
+    if (error) {
+      return NextResponse.json({ error: error.message }, { status: 500 });
+    }
+
+    const reviews = (data ?? []).map((row) => ({
+      ...row,
+      reviewer_name: findUserById(row.reviewer_id)?.name ?? "Manager",
+    }));
+
+    return NextResponse.json({ reviews });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Server error";
+    return NextResponse.json({ error: message }, { status: 500 });
+  }
+}
+
 export async function POST(req: NextRequest) {
   const user = await getSessionUser();
   if (!user) {

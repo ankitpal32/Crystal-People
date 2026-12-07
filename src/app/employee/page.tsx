@@ -1,0 +1,23 @@
+import { redirect } from "next/navigation";
+import { getSessionUser } from "@/lib/auth";
+import { isManagerRole } from "@/lib/users";
+import Navbar from "@/components/Navbar";
+import EmployeeDashboard from "@/components/EmployeeDashboard";
+
+export default async function EmployeePage() {
+  const user = await getSessionUser();
+
+  if (!user) {
+    redirect("/login");
+  }
+  if (isManagerRole(user.role)) {
+    redirect("/manager");
+  }
+
+  return (
+    <div className="min-h-screen bg-slate-50">
+      <Navbar user={user} />
+      <EmployeeDashboard employeeName={user.name} />
+    </div>
+  );
+}
