@@ -1,13 +1,60 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import ReviewTimeline, { type ReviewItem } from "./ReviewTimeline";
 import TrendSummaryCard from "./TrendSummaryCard";
 
+function Sparkline({ values }: { values: number[] }) {
+  if (values.length < 2) return null;
+
+  const width = 120;
+  const height = 34;
+  const pad = 4;
+  const min = 1;
+  const max = 5;
+
+  const points = values.map((v, i) => {
+    const x =
+      pad + (i / (values.length - 1)) * (width - pad * 2);
+    const y =
+      height - pad - ((v - min) / (max - min)) * (height - pad * 2);
+    return `${x.toFixed(1)},${y.toFixed(1)}`;
+  });
+
+  const lastPoint = points[points.length - 1].split(",");
+
+  return (
+    <svg
+      width={width}
+      height={height}
+      viewBox={`0 0 ${width} ${height}`}
+      aria-label="Recent average score trend"
+      className="overflow-visible"
+    >
+      <polyline
+        fill="none"
+        stroke="var(--accent)"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        points={points.join(" ")}
+      />
+      <circle
+        cx={lastPoint[0]}
+        cy={lastPoint[1]}
+        r="3"
+        fill="var(--accent)"
+      />
+    </svg>
+  );
+}
+
 export default function EmployeeDashboard({
   employeeName,
+  department,
 }: {
   employeeName: string;
+  department: string;
 }) {
   const [reviews, setReviews] = useState<ReviewItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -45,21 +92,108 @@ export default function EmployeeDashboard({
     };
   }, []);
 
+  const summary = useMemo(() => {
+    if (reviews.length === 0) return null;
+    const avgOf = (r: ReviewItem) =>
+      (r.output_quality + r.attendance + r.teamwork) / 3;
+
+    const latest = avgOf(reviews[0]);
+    const prev = reviews.length > 1 ? avgOf(reviews[1]) : null;
+    const delta = prev !== null ? Number((latest - prev).toFixed(1)) : null;
+
+    // Chronological order for sparkline (last 6 months max)
+    const sparkValues = reviews
+      .slice(0, 6)
+      .reverse()
+      .map(avgOf);
+
+    return { latest: latest.toFixed(1), delta, sparkValues };
+  }, [reviews]);
+
   return (
-    <main className="mx-auto max-w-3xl space-y-6 px-4 py-6 sm:px-6">
+    <main className="mx-auto max-w-[1100px] space-y-6 px-4 py-8 sm:px-6">
       <div>
-        <h1 className="text-lg font-semibold text-slate-900">
-          Your check-ins, {employeeName}
+        <h1
+          className="text-2xl font-semibold tracking-tight"
+          style={{ color: "var(--text)" }}
+        >
+          {employeeName}
         </h1>
-        <p className="mt-1 text-sm text-slate-600">
-          Monthly scores and feedback from your manager, newest first.
+        <p className="mt-1 text-sm" style={{ color: "var(--text-muted)" }}>
+          {department}
         </p>
       </div>
 
       {error && (
-        <p className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+        <p
+          role="alert"
+          className="px-4 py-3 text-sm"
+          style={{
+            backgroundColor: "var(--error-bg)",
+            border: "1px solid var(--error-border)",
+            color: "var(--error-text)",
+            borderRadius: "var(--radius-control)",
+          }}
+        >
           {error}
         </p>
+      )}
+
+      {!loading && summary && (
+        <section className="card-surface flex flex-wrap items-center justify-between gap-6 p-6">
+          <div className="flex items-baseline gap-4">
+            <div>
+              <p
+                className="text-xs font-medium"
+                style={{ color: "var(--text-muted)" }}
+              >
+                Latest average
+              </p>
+              <p
+                className="tabular-nums mt-1 text-3xl font-semibold"
+                style={{ color: "var(--text)" }}
+              >
+                {summary.latest}
+                <span
+                  className="ml-1 text-sm font-normal"
+                  style={{ color: "var(--text-faint)" }}
+                >
+                  / 5
+                </span>
+              </p>
+            </div>
+
+            {summary.delta !== null && (
+              <span
+                className="tabular-nums px-2.5 py-0.5 text-xs font-medium"
+                style={{
+                  borderRadius: "var(--radius-pill)",
+                  backgroundColor:
+                    summary.delta > 0
+                      ? "var(--score-high-bg)"
+                      : summary.delta < 0
+                      ? "var(--score-low-bg)"
+                      : "var(--surface-subtle)",
+                  color:
+                    summary.delta > 0
+                      ? "var(--score-high-text)"
+                      : summary.delta < 0
+                      ? "var(--score-low-text)"
+                      : "var(--text-muted)",
+                }}
+              >
+                {summary.delta > 0
+                  ? `↑ +${summary.delta.toFixed(1)}`
+                  : summary.delta < 0
+                  ? `↓ ${summary.delta.toFixed(1)}`
+                  : "No change"}{" "}
+                vs last month
+              </span>
+            )}
+          </div>
+
+          <Sparkline values={summary.sparkValues} />
+        </section>
       )}
 
       <TrendSummaryCard hasReviews={reviews.length > 0} />

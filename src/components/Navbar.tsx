@@ -21,35 +21,49 @@ export default function Navbar({ user }: { user: SessionUser }) {
 
   const roleLabel =
     user.role === "admin-manager"
-      ? "Admin Manager"
+      ? "Admin manager"
       : user.role === "manager"
       ? "Manager"
       : "Employee";
 
   return (
-    <header className="border-b border-slate-200 bg-white">
-      <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3 sm:px-6">
-        <div className="flex items-center gap-3">
-          <span className="text-base font-semibold tracking-tight text-slate-900">
-            Crystal People
-          </span>
-          <span className="rounded bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">
-            Lite
-          </span>
-        </div>
+    <header
+      style={{
+        backgroundColor: "var(--surface)",
+        borderBottom: "1px solid var(--border)",
+      }}
+    >
+      <div className="mx-auto flex h-14 max-w-[1100px] items-center justify-between gap-3 px-4 sm:px-6">
+        <span
+          className="text-[15px] font-semibold tracking-tight"
+          style={{ color: "var(--text)" }}
+        >
+          Crystal People
+        </span>
 
-        <div className="flex items-center gap-4">
-          <div className="text-right text-sm">
-            <p className="font-medium text-slate-900">{user.name}</p>
-            <p className="text-xs text-slate-500">
-              {roleLabel} · {user.department}
-            </p>
-          </div>
+        <div className="flex items-center gap-2.5 sm:gap-3">
+          <span
+            className="hidden text-sm sm:inline"
+            style={{ color: "var(--text)" }}
+          >
+            {user.name}
+          </span>
+          <span
+            className="px-2.5 py-0.5 text-xs font-medium"
+            style={{
+              backgroundColor: "var(--surface-subtle)",
+              color: "var(--text-muted)",
+              border: "1px solid var(--border)",
+              borderRadius: "var(--radius-pill)",
+            }}
+          >
+            {roleLabel}
+          </span>
           <button
             type="button"
             onClick={handleSignOut}
             disabled={signingOut}
-            className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+            className="btn-ghost"
           >
             {signingOut ? "Signing out..." : "Sign out"}
           </button>

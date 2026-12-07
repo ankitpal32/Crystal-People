@@ -7,7 +7,6 @@ const SAMPLE_QUESTIONS = [
   "Who hasn't been reviewed this month?",
   "Lowest scorers this month",
   "Team average by dimension",
-  "Who is improving vs declining?",
 ];
 
 export default function HrQuestionBox() {
@@ -50,11 +49,30 @@ export default function HrQuestionBox() {
   }
 
   return (
-    <section className="rounded-lg border border-slate-200 bg-white p-5">
-      <h2 className="text-sm font-semibold text-slate-900">Ask HR assistant</h2>
-      <p className="mt-1 text-xs text-slate-500">
-        Maps your question to safe, predefined team queries.
-      </p>
+    <section className="card-surface p-6">
+      <h2
+        className="text-base font-semibold"
+        style={{ color: "var(--text)" }}
+      >
+        Ask about the team
+      </h2>
+
+      <form onSubmit={handleSubmit} className="mt-3 flex gap-2">
+        <label htmlFor="hr-question" className="sr-only">
+          Ask a question about team reviews
+        </label>
+        <input
+          id="hr-question"
+          type="text"
+          value={question}
+          onChange={(e) => setQuestion(e.target.value)}
+          placeholder="Ask about pending reviews, averages, or trends..."
+          className="control-input flex-1 px-3 text-sm"
+        />
+        <button type="submit" disabled={loading} className="btn-primary">
+          {loading ? "Checking..." : "Ask"}
+        </button>
+      </form>
 
       <div className="mt-3 flex flex-wrap gap-1.5">
         {SAMPLE_QUESTIONS.map((sample) => (
@@ -65,51 +83,70 @@ export default function HrQuestionBox() {
               setQuestion(sample);
               void runQuestion(sample);
             }}
-            className="rounded border border-slate-200 bg-slate-50 px-2 py-1 text-xs text-slate-700 hover:border-teal-700 hover:bg-white"
+            className="px-2.5 py-1 text-xs transition-colors"
+            style={{
+              backgroundColor: "var(--surface-subtle)",
+              border: "1px solid var(--border)",
+              color: "var(--text-muted)",
+              borderRadius: "var(--radius-pill)",
+            }}
           >
             {sample}
           </button>
         ))}
       </div>
 
-      <form onSubmit={handleSubmit} className="mt-3 flex gap-2">
-        <input
-          type="text"
-          value={question}
-          onChange={(e) => setQuestion(e.target.value)}
-          placeholder="e.g. Who is still unreviewed this month?"
-          className="flex-1 rounded-md border border-slate-300 px-3 py-1.5 text-sm text-slate-900 focus:border-teal-700 focus:outline-none"
-        />
-        <button
-          type="submit"
-          disabled={loading}
-          className="rounded-md bg-teal-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-teal-800 disabled:opacity-50"
-        >
-          {loading ? "..." : "Ask"}
-        </button>
-      </form>
-
       {error && (
-        <p className="mt-3 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+        <p
+          role="alert"
+          className="mt-3 px-3 py-2 text-xs"
+          style={{
+            backgroundColor: "var(--error-bg)",
+            border: "1px solid var(--error-border)",
+            color: "var(--error-text)",
+            borderRadius: "var(--radius-control)",
+          }}
+        >
           {error}
         </p>
       )}
 
       {result && (
-        <div className="mt-4 rounded-md border border-slate-200 bg-slate-50 p-3.5 text-sm">
-          <p className="font-medium text-slate-900">{result.title}</p>
-          <p className="mt-0.5 text-xs text-slate-600">{result.summary}</p>
+        <div
+          aria-live="polite"
+          className="mt-4 p-4 text-sm"
+          style={{
+            backgroundColor: "var(--surface-subtle)",
+            border: "1px solid var(--border)",
+            borderRadius: "var(--radius-control)",
+          }}
+        >
+          <p className="font-medium" style={{ color: "var(--text)" }}>
+            {result.title}
+          </p>
+          <p className="mt-0.5 text-xs" style={{ color: "var(--text-muted)" }}>
+            {result.summary}
+          </p>
           {result.items.length > 0 && (
-            <ul className="mt-2.5 divide-y divide-slate-200">
+            <ul
+              className="mt-3 divide-y"
+              style={{ borderColor: "var(--border)" }}
+            >
               {result.items.map((item, idx) => (
                 <li
                   key={`${item.label}-${idx}`}
-                  className="flex items-center justify-between py-1.5 text-xs"
+                  style={{ borderColor: "var(--border)" }}
+                  className="flex items-center justify-between gap-2 py-2 text-xs first:pt-0 last:pb-0"
                 >
-                  <span className="font-medium text-slate-800">
+                  <span className="font-medium" style={{ color: "var(--text)" }}>
                     {item.label}
                   </span>
-                  <span className="text-slate-600">{item.detail}</span>
+                  <span
+                    className="tabular-nums text-right"
+                    style={{ color: "var(--text-muted)" }}
+                  >
+                    {item.detail}
+                  </span>
                 </li>
               ))}
             </ul>

@@ -4,19 +4,28 @@ interface ScoreBadgeProps {
 }
 
 export default function ScoreBadge({ label, score }: ScoreBadgeProps) {
-  let colorClass = "bg-emerald-50 text-emerald-800 border-emerald-200";
-  if (score <= 2) {
-    colorClass = "bg-red-50 text-red-800 border-red-200";
-  } else if (score < 4) {
-    colorClass = "bg-amber-50 text-amber-800 border-amber-200";
+  let bg = "var(--score-high-bg)";
+  let text = "var(--score-high-text)";
+
+  if (score <= 2.4) {
+    bg = "var(--score-low-bg)";
+    text = "var(--score-low-text)";
+  } else if (score < 3.8) {
+    bg = "var(--score-mid-bg)";
+    text = "var(--score-mid-text)";
   }
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded border px-2 py-0.5 text-xs font-medium ${colorClass}`}
+      className="tabular-nums inline-flex items-center gap-1.5 px-2.5 py-0.5 text-xs font-medium"
+      style={{
+        backgroundColor: bg,
+        color: text,
+        borderRadius: "var(--radius-pill)",
+      }}
     >
-      {label && <span className="text-slate-600">{label}:</span>}
-      <span>{Number.isInteger(score) ? score : score.toFixed(1)}/5</span>
+      {label && <span className="opacity-80">{label}</span>}
+      <span>{Number.isInteger(score) ? score : score.toFixed(1)}</span>
     </span>
   );
 }

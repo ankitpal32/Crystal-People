@@ -29,7 +29,7 @@ export default function TrendSummaryCard({
         const json = (await res.json()) as TrendSummaryData;
         if (!cancelled) setData(json);
       } catch {
-        // Ignore summary errors so the timeline stays usable.
+        // Keep timeline usable if summary fails.
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -44,41 +44,47 @@ export default function TrendSummaryCard({
   if (!hasReviews) return null;
 
   return (
-    <section className="rounded-lg border border-slate-200 bg-white p-5">
-      <div className="flex items-center justify-between">
-        <h2 className="text-sm font-semibold text-slate-900">
-          3-month summary &amp; next steps
+    <section className="card-surface p-6">
+      <div className="flex items-center justify-between gap-2">
+        <h2
+          className="text-base font-semibold"
+          style={{ color: "var(--text)" }}
+        >
+          Your trend
         </h2>
-        {data && (
-          <span className="rounded bg-slate-100 px-2 py-0.5 text-xs text-slate-600">
-            {data.cached ? "Cached" : data.fallback ? "Basic summary" : "AI summary"}
-          </span>
-        )}
+        <span className="text-xs" style={{ color: "var(--text-faint)" }}>
+          Generated from your last 3 reviews
+        </span>
       </div>
 
       {loading ? (
-        <p className="mt-3 text-sm text-slate-500">
-          Summarising your recent check-ins...
-        </p>
+        <div className="mt-4 space-y-2.5" aria-label="Loading trend summary">
+          <div className="skeleton-shimmer h-4 w-full" />
+          <div className="skeleton-shimmer h-4 w-5/6" />
+          <div className="skeleton-shimmer mt-3 h-3.5 w-2/3" />
+        </div>
       ) : data?.summary ? (
-        <div className="mt-3 space-y-3 text-sm text-slate-700">
-          <p className="leading-relaxed">{data.summary}</p>
+        <div className="mt-3 space-y-4">
+          <p
+            className="text-[15px] leading-relaxed"
+            style={{ color: "var(--text)" }}
+          >
+            {data.summary}
+          </p>
           {data.actions.length > 0 && (
-            <div>
-              <p className="text-xs font-medium tracking-wide text-slate-500 uppercase">
-                Suggested focus areas
-              </p>
-              <ul className="mt-1.5 list-disc space-y-1 pl-5 text-sm text-slate-700">
-                {data.actions.map((action, i) => (
-                  <li key={i}>{action}</li>
-                ))}
-              </ul>
-            </div>
+            <ul
+              className="list-disc space-y-1.5 pl-5 text-sm"
+              style={{ color: "var(--text-muted)" }}
+            >
+              {data.actions.map((action, i) => (
+                <li key={i}>{action}</li>
+              ))}
+            </ul>
           )}
         </div>
       ) : (
-        <p className="mt-3 text-xs text-slate-500">
-          Summary is unavailable right now.
+        <p className="mt-3 text-sm" style={{ color: "var(--text-muted)" }}>
+          Trend summary is unavailable right now.
         </p>
       )}
     </section>

@@ -12,7 +12,10 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
 
   const managers = DEMO_USERS.filter((u) => u.role !== "employee");
-  const sampleEmployees = DEMO_USERS.filter((u) => u.role === "employee").slice(0, 6);
+  const sampleEmployees = DEMO_USERS.filter((u) => u.role === "employee").slice(
+    0,
+    4
+  );
 
   async function submitLogin(loginEmail: string, loginPassword: string) {
     setError(null);
@@ -44,147 +47,192 @@ export default function LoginPage() {
     void submitLogin(email, password);
   }
 
-  function fillAndSignIn(demoEmail: string, demoPassword: string) {
+  function fillCredentials(demoEmail: string, demoPassword: string) {
     setEmail(demoEmail);
     setPassword(demoPassword);
-    void submitLogin(demoEmail, demoPassword);
+    setError(null);
   }
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-4xl flex-col justify-center px-4 py-10 sm:px-6">
-      <div className="grid gap-8 md:grid-cols-2 md:items-start">
-        <section className="rounded-lg border border-slate-200 bg-white p-6 shadow-xs">
-          <div className="mb-6">
-            <h1 className="text-xl font-semibold text-slate-900">
-              Crystal People (Lite)
-            </h1>
-            <p className="mt-1 text-sm text-slate-600">
-              Monthly performance check-ins for Crystal Group.
-            </p>
-          </div>
-
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div>
-              <label
-                htmlFor="email"
-                className="block text-sm font-medium text-slate-700"
-              >
-                Work email
-              </label>
-              <input
-                id="email"
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="meera.nair@crystalgroup.in"
-                className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-teal-700 focus:outline-none"
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="password"
-                className="block text-sm font-medium text-slate-700"
-              >
-                Password
-              </label>
-              <input
-                id="password"
-                type="password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="crystal123"
-                className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-teal-700 focus:outline-none"
-              />
-            </div>
-
-            {error && (
-              <p className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
-                {error}
-              </p>
-            )}
-
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full rounded-md bg-teal-700 px-4 py-2 text-sm font-medium text-white hover:bg-teal-800 disabled:opacity-50"
-            >
-              {loading ? "Signing in..." : "Sign in"}
-            </button>
-          </form>
-        </section>
-
-        <section className="rounded-lg border border-slate-200 bg-white p-6 shadow-xs">
-          <h2 className="text-sm font-semibold text-slate-900">
-            Demo accounts
-          </h2>
-          <p className="mt-1 text-xs text-slate-500">
-            Click any account to sign in immediately. Password for all accounts:{" "}
-            <code className="rounded bg-slate-100 px-1 py-0.5 text-slate-700">
-              crystal123
-            </code>
+    <main className="mx-auto flex min-h-screen max-w-[1100px] items-center px-4 py-10 sm:px-6">
+      <div className="grid w-full gap-10 md:grid-cols-12 md:items-start">
+        <div className="md:col-span-5 md:pt-8">
+          <p
+            className="text-lg font-semibold tracking-tight"
+            style={{ color: "var(--text)" }}
+          >
+            Crystal People
           </p>
+          <p
+            className="mt-2 text-[15px]"
+            style={{ color: "var(--text-muted)" }}
+          >
+            Monthly check-ins for the team.
+          </p>
+        </div>
 
-          <div className="mt-4">
-            <h3 className="text-xs font-medium tracking-wide text-slate-500 uppercase">
-              Managers
-            </h3>
-            <ul className="mt-2 space-y-1.5">
-              {managers.map((u) => (
-                <li key={u.id}>
+        <div className="space-y-4 md:col-span-7 md:max-w-md md:justify-self-end md:w-full">
+          <section className="card-surface p-6 sm:p-8">
+            <h1
+              className="text-xl font-semibold tracking-tight"
+              style={{ color: "var(--text)" }}
+            >
+              Sign in
+            </h1>
+
+            <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+              <div>
+                <label
+                  htmlFor="email"
+                  className="block text-[13px] font-medium"
+                  style={{ color: "var(--text-muted)" }}
+                >
+                  Work email
+                </label>
+                <input
+                  id="email"
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="meera.nair@crystalgroup.in"
+                  className="control-input mt-1.5 w-full px-3 text-sm"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="password"
+                  className="block text-[13px] font-medium"
+                  style={{ color: "var(--text-muted)" }}
+                >
+                  Password
+                </label>
+                <input
+                  id="password"
+                  type="password"
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="crystal123"
+                  className="control-input mt-1.5 w-full px-3 text-sm"
+                />
+              </div>
+
+              {error && (
+                <p
+                  role="alert"
+                  className="px-3 py-2 text-[13px]"
+                  style={{
+                    backgroundColor: "var(--error-bg)",
+                    border: "1px solid var(--error-border)",
+                    color: "var(--error-text)",
+                    borderRadius: "var(--radius-control)",
+                  }}
+                >
+                  {error}
+                </p>
+              )}
+
+              <button
+                type="submit"
+                disabled={loading}
+                className="btn-primary w-full"
+              >
+                {loading && (
+                  <span
+                    aria-hidden="true"
+                    className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white border-t-transparent"
+                  />
+                )}
+                {loading ? "Signing in..." : "Sign in"}
+              </button>
+            </form>
+          </section>
+
+          <section className="card-surface p-5">
+            <div className="flex items-center justify-between">
+              <h2
+                className="text-[13px] font-semibold"
+                style={{ color: "var(--text)" }}
+              >
+                Demo accounts
+              </h2>
+              <span
+                className="text-xs"
+                style={{ color: "var(--text-muted)" }}
+              >
+                Click a row to fill
+              </span>
+            </div>
+            <p
+              className="mt-1 text-xs"
+              style={{ color: "var(--text-muted)" }}
+            >
+              Password for all demo accounts:{" "}
+              <code
+                className="px-1.5 py-0.5 text-[11px]"
+                style={{
+                  backgroundColor: "var(--surface-subtle)",
+                  borderRadius: "4px",
+                  color: "var(--text)",
+                }}
+              >
+                crystal123
+              </code>
+            </p>
+
+            <ul
+              className="mt-3 divide-y text-xs"
+              style={{ borderColor: "var(--border)" }}
+            >
+              {[...managers, ...sampleEmployees].map((u) => (
+                <li
+                  key={u.id}
+                  style={{ borderColor: "var(--border)" }}
+                  className="py-1.5 first:pt-0 last:pb-0"
+                >
                   <button
                     type="button"
-                    onClick={() => fillAndSignIn(u.email, u.password)}
-                    disabled={loading}
-                    className="flex w-full items-center justify-between rounded-md border border-slate-200 px-3 py-2 text-left text-xs hover:border-teal-700 hover:bg-slate-50 disabled:opacity-50"
+                    onClick={() => fillCredentials(u.email, u.password)}
+                    className="flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-stone-100/70"
                   >
-                    <div>
-                      <span className="font-medium text-slate-900">
+                    <div className="min-w-0">
+                      <p
+                        className="truncate font-medium"
+                        style={{ color: "var(--text)" }}
+                      >
                         {u.name}
-                      </span>
-                      <span className="ml-2 text-slate-500">{u.email}</span>
+                      </p>
+                      <p
+                        className="truncate text-[11px]"
+                        style={{ color: "var(--text-muted)" }}
+                      >
+                        {u.email}
+                      </p>
                     </div>
-                    <span className="rounded bg-teal-50 px-2 py-0.5 font-medium text-teal-800">
+                    <span
+                      className="shrink-0 px-2 py-0.5 text-[11px] font-medium"
+                      style={{
+                        backgroundColor:
+                          u.role === "employee"
+                            ? "var(--surface-subtle)"
+                            : "var(--accent-tint)",
+                        color:
+                          u.role === "employee"
+                            ? "var(--text-muted)"
+                            : "var(--accent-tint-text)",
+                        borderRadius: "var(--radius-pill)",
+                      }}
+                    >
                       {u.role}
                     </span>
                   </button>
                 </li>
               ))}
             </ul>
-          </div>
-
-          <div className="mt-5">
-            <h3 className="text-xs font-medium tracking-wide text-slate-500 uppercase">
-              Sample Employees (20 total in config)
-            </h3>
-            <ul className="mt-2 space-y-1.5">
-              {sampleEmployees.map((u) => (
-                <li key={u.id}>
-                  <button
-                    type="button"
-                    onClick={() => fillAndSignIn(u.email, u.password)}
-                    disabled={loading}
-                    className="flex w-full items-center justify-between rounded-md border border-slate-200 px-3 py-2 text-left text-xs hover:border-teal-700 hover:bg-slate-50 disabled:opacity-50"
-                  >
-                    <div>
-                      <span className="font-medium text-slate-900">
-                        {u.name}
-                      </span>
-                      <span className="ml-2 text-slate-500">
-                        {u.department}
-                      </span>
-                    </div>
-                    <span className="rounded bg-slate-100 px-2 py-0.5 font-medium text-slate-700">
-                      employee
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </section>
+          </section>
+        </div>
       </div>
     </main>
   );
