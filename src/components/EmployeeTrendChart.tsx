@@ -55,9 +55,9 @@ function EmployeeTrendChart({ reviews }: { reviews: ReviewItem[] }) {
           <div className="flex items-center gap-1">
             {(
               [
-                { key: "output", label: "Output", color: "#0F766E" },
-                { key: "attendance", label: "Attendance", color: "#D97706" },
-                { key: "teamwork", label: "Teamwork", color: "#57534E" },
+                { key: "output", label: "Output", color: "var(--accent)" },
+                { key: "attendance", label: "Attendance", color: "var(--warn-border)" },
+                { key: "teamwork", label: "Teamwork", color: "var(--text-muted)" },
               ] as const
             ).map((dim) => {
               const active = visible[dim.key];
@@ -153,7 +153,7 @@ function EmployeeTrendChart({ reviews }: { reviews: ReviewItem[] }) {
                 type="monotone"
                 dataKey="output"
                 name="Output"
-                stroke="#0F766E"
+                stroke="var(--accent)"
                 strokeWidth={2}
                 dot={{ r: 3 }}
                 animationDuration={280}
@@ -164,7 +164,7 @@ function EmployeeTrendChart({ reviews }: { reviews: ReviewItem[] }) {
                 type="monotone"
                 dataKey="attendance"
                 name="Attendance"
-                stroke="#D97706"
+                stroke="var(--warn-border)"
                 strokeWidth={2}
                 dot={{ r: 3 }}
                 animationDuration={280}
@@ -175,7 +175,7 @@ function EmployeeTrendChart({ reviews }: { reviews: ReviewItem[] }) {
                 type="monotone"
                 dataKey="teamwork"
                 name="Teamwork"
-                stroke="#57534E"
+                stroke="var(--text-muted)"
                 strokeWidth={2}
                 dot={{ r: 3 }}
                 animationDuration={280}

@@ -33,17 +33,25 @@ export default function CommandPalette({
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        setOpen((prev) => !prev);
+        setOpen((prev) => {
+          if (!prev) {
+            previousFocusRef.current = document.activeElement as HTMLElement;
+          }
+          return !prev;
+        });
       } else if (e.key === "Escape") {
         setOpen(false);
       }
     }
     function onCustomOpen() {
+      previousFocusRef.current = document.activeElement as HTMLElement;
       setOpen(true);
     }
 
@@ -60,6 +68,9 @@ export default function CommandPalette({
       setQuery("");
       setActiveIndex(0);
       setTimeout(() => inputRef.current?.focus(), 20);
+    } else if (previousFocusRef.current) {
+      previousFocusRef.current.focus();
+      previousFocusRef.current = null;
     }
   }, [open]);
 
@@ -128,7 +139,24 @@ export default function CommandPalette({
     setActiveIndex(0);
   }, [query]);
 
-  function handleKeyDown(e: React.KeyboardEvent) {
+  function handleDialogKeyDown(e: React.KeyboardEvent) {
+    if (e.key === "Tab" && dialogRef.current) {
+      const focusable = dialogRef.current.querySelectorAll<HTMLElement>(
+        'input, button, [tabindex]:not([tabindex="-1"])'
+      );
+      if (focusable.length === 0) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+      return;
+    }
+
     if (e.key === "ArrowDown") {
       e.preventDefault();
       setActiveIndex((i) => (items.length ? (i + 1) % items.length : 0));
@@ -152,11 +180,12 @@ export default function CommandPalette({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.15 }}
-          className="fixed inset-0 z-50 flex items-start justify-center px-4 pt-20"
+          className="fixed inset-0 z-50 flex items-start justify-center px-4 pt-16 sm:pt-20"
           style={{ backgroundColor: "rgba(0, 0, 0, 0.35)" }}
           onClick={() => setOpen(false)}
         >
           <motion.div
+            ref={dialogRef}
             role="dialog"
             aria-modal="true"
             aria-label="Command palette"
@@ -165,7 +194,8 @@ export default function CommandPalette({
             exit={{ opacity: 0, y: -6, scale: 0.98 }}
             transition={{ duration: 0.18, ease: EASE_OUT }}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-lg overflow-hidden shadow-lg"
+            onKeyDown={handleDialogKeyDown}
+            className="flex max-h-[75dvh] w-full max-w-[calc(100vw-2rem)] flex-col overflow-hidden shadow-lg sm:max-w-lg"
             style={{
               backgroundColor: "var(--surface)",
               border: "1px solid var(--border-strong)",
@@ -181,14 +211,13 @@ export default function CommandPalette({
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                onKeyDown={handleKeyDown}
                 placeholder="Jump to an employee, switch month, or open New review..."
-                className="w-full bg-transparent text-sm focus:outline-none"
+                className="w-full bg-transparent text-base focus:outline-none sm:text-sm"
                 style={{ color: "var(--text)" }}
               />
             </div>
 
-            <ul className="max-h-72 overflow-y-auto p-2">
+            <ul className="flex-1 overflow-y-auto p-2">
               {items.length === 0 ? (
                 <li
                   className="px-3 py-6 text-center text-xs"
@@ -219,7 +248,12 @@ export default function CommandPalette({
                         <div className="flex min-w-0 items-center gap-2.5">
                           {item.avatarName && <Avatar name={item.avatarName} />}
                           <div className="min-w-0">
-                            <p className="truncate font-medium">{item.label}</p>
+                            <p
+                              className="truncate font-medium"
+                              title={item.label}
+                            >
+                              {item.label}
+                            </p>
                             {item.sublabel && (
                               <p
                                 className="truncate text-xs"

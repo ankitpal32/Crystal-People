@@ -177,7 +177,7 @@ export default function ReviewTimeline({
           Nothing matches this filter.
         </p>
       ) : (
-        <div ref={timelineRef} className="relative space-y-5 pl-6">
+        <div ref={timelineRef} className="relative space-y-5 pl-4 sm:pl-6">
           <div
             aria-hidden="true"
             className="absolute top-2 bottom-2 left-0 w-px"
@@ -207,7 +207,7 @@ export default function ReviewTimeline({
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true, amount: 0.2 }}
                 transition={{ duration: 0.2, ease: EASE_OUT }}
-                className="card-surface relative p-6"
+                className="card-surface relative p-4 sm:p-6"
               >
                 <motion.span
                   aria-hidden="true"
@@ -215,7 +215,7 @@ export default function ReviewTimeline({
                   whileInView={{ scale: [0.7, 1.25, 1] }}
                   viewport={{ once: true }}
                   transition={{ duration: 0.28, ease: EASE_OUT }}
-                  className="absolute -left-[29px] top-7 h-2.5 w-2.5 rounded-full"
+                  className="absolute -left-[20px] top-6 h-2 w-2 rounded-full sm:-left-[29px] sm:top-7 sm:h-2.5 sm:w-2.5"
                   style={{
                     backgroundColor: "var(--surface)",
                     border: "2px solid var(--accent)",
@@ -259,7 +259,7 @@ export default function ReviewTimeline({
 
                   {!expanded && (
                     <p
-                      className="mt-3.5 line-clamp-2 text-[15px] leading-relaxed"
+                      className="mt-3.5 line-clamp-2 break-words text-[15px] leading-relaxed"
                       style={{ color: "var(--text)" }}
                     >
                       {review.comment}
@@ -277,7 +277,7 @@ export default function ReviewTimeline({
                       className="overflow-hidden"
                     >
                       <p
-                        className="mt-3.5 text-[15px] leading-relaxed"
+                        className="mt-3.5 break-words text-[15px] leading-relaxed"
                         style={{ color: "var(--text)" }}
                       >
                         {review.comment}

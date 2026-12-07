@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { DEMO_USERS } from "@/lib/users";
@@ -12,9 +12,17 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [expiredNotice, setExpiredNotice] = useState(false);
   const [shakeKey, setShakeKey] = useState(0);
   const [highlightFill, setHighlightFill] = useState(false);
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("expired") === "1") {
+      setExpiredNotice(true);
+    }
+  }, []);
 
   const managers = DEMO_USERS.filter((u) => u.role !== "employee");
   const sampleEmployees = DEMO_USERS.filter((u) => u.role === "employee").slice(
@@ -65,7 +73,7 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-[1100px] items-center px-4 py-10 sm:px-6">
+    <main className="mx-auto flex min-h-[100dvh] max-w-[1100px] items-center px-4 py-8 sm:px-6 sm:py-10">
       <motion.div
         variants={fadeRise}
         initial="hidden"
@@ -100,12 +108,24 @@ export default function LoginPage() {
                 : "var(--shadow-card)",
             }}
           >
-            <h1
-              className="text-xl font-semibold tracking-tight"
-              style={{ color: "var(--text)" }}
-            >
+            <h1 className="page-title" style={{ color: "var(--text)" }}>
               Sign in
             </h1>
+
+            {expiredNotice && (
+              <p
+                role="status"
+                className="mt-3 px-3 py-2 text-[13px]"
+                style={{
+                  backgroundColor: "var(--warn-bg)",
+                  borderLeft: "3px solid var(--warn-border)",
+                  color: "var(--warn-text)",
+                  borderRadius: "var(--radius-control)",
+                }}
+              >
+                Your session expired. Please sign in again.
+              </p>
+            )}
 
             <form onSubmit={handleSubmit} className="mt-5 space-y-4">
               <div>

@@ -7,10 +7,13 @@ import { toast } from "sonner";
 import ReviewForm from "./ReviewForm";
 import UnreviewedList, { type EmployeeStatus } from "./UnreviewedList";
 import HrQuestionBox from "./HrQuestionBox";
-import CommandPalette from "./CommandPalette";
 import CountUp from "./CountUp";
 import type { DimensionAverage } from "./TeamOverviewChart";
 import { EASE_OUT, staggerContainer, staggerItem } from "@/lib/motion";
+
+const CommandPalette = dynamic(() => import("./CommandPalette"), {
+  ssr: false,
+});
 
 const TeamOverviewChart = dynamic(() => import("./TeamOverviewChart"), {
   ssr: false,
@@ -47,19 +50,27 @@ export default function ManagerDashboard() {
   const [selectedEmployeeId, setSelectedEmployeeId] = useState("");
   const [formFocusTrigger, setFormFocusTrigger] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const fetchEmployees = useCallback(async (targetMonth: string) => {
     setLoading(true);
+    setLoadError(null);
     try {
       const res = await fetch(
         `/api/employees?month=${encodeURIComponent(targetMonth)}`
       );
+      if (res.status === 401) {
+        window.location.href = "/login?expired=1";
+        return;
+      }
       const data = (await res.json()) as {
         employees?: EmployeeStatus[];
         error?: string;
       };
       if (!res.ok) {
-        toast.error(data.error || "Failed to load team status.");
+        const msg = data.error || "Failed to load team status.";
+        setLoadError(msg);
+        toast.error(msg);
         return;
       }
       const list = data.employees ?? [];
@@ -71,7 +82,9 @@ export default function ManagerDashboard() {
         return firstUnreviewed?.id ?? list[0]?.id ?? "";
       });
     } catch {
-      toast.error("Network error while loading employees.");
+      const msg = "Could not load team status. Try again?";
+      setLoadError(msg);
+      toast.error(msg);
     } finally {
       setLoading(false);
     }
@@ -168,10 +181,7 @@ export default function ManagerDashboard() {
       />
 
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1
-          className="text-2xl font-semibold tracking-tight"
-          style={{ color: "var(--text)" }}
-        >
+        <h1 className="page-title" style={{ color: "var(--text)" }}>
           Reviews
         </h1>
 
@@ -212,11 +222,33 @@ export default function ManagerDashboard() {
           transition={{ duration: 0.18, ease: EASE_OUT }}
           className="space-y-6"
         >
+          {loadError && (
+            <div
+              role="alert"
+              className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm"
+              style={{
+                backgroundColor: "var(--error-bg)",
+                border: "1px solid var(--error-border)",
+                color: "var(--error-text)",
+                borderRadius: "var(--radius-control)",
+              }}
+            >
+              <span>{loadError}</span>
+              <button
+                type="button"
+                onClick={() => void fetchEmployees(month)}
+                className="btn-secondary h-8 px-3 text-xs"
+              >
+                Try again
+              </button>
+            </div>
+          )}
+
           <motion.section
             variants={staggerContainer}
             initial="hidden"
             animate="visible"
-            className="grid gap-4 sm:grid-cols-3"
+            className="grid grid-cols-1 gap-4 min-[360px]:grid-cols-2 sm:grid-cols-3"
           >
             <motion.div variants={staggerItem} className="card-surface p-5">
               <p
@@ -294,8 +326,8 @@ export default function ManagerDashboard() {
             </motion.div>
           </motion.section>
 
-          <div className="grid gap-6 lg:grid-cols-12 lg:items-start">
-            <div className="space-y-6 lg:col-span-8">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
+            <div className="order-1 lg:order-none lg:col-span-8 lg:col-start-1">
               <ReviewForm
                 month={month}
                 employees={employees}
@@ -314,10 +346,9 @@ export default function ManagerDashboard() {
                 }}
                 onErrorToast={(msg) => toast.error(msg)}
               />
-              <HrQuestionBox />
             </div>
 
-            <div className="space-y-6 lg:col-span-4">
+            <div className="order-2 lg:order-none lg:col-span-4 lg:col-start-9 lg:row-start-1">
               <UnreviewedList
                 monthLabel={monthLabel}
                 employees={employees}
@@ -328,7 +359,14 @@ export default function ManagerDashboard() {
                   setFormFocusTrigger((t) => t + 1);
                 }}
               />
+            </div>
+
+            <div className="order-3 lg:order-none lg:col-span-4 lg:col-start-9">
               <TeamOverviewChart data={stats.dimensions} loading={loading} />
+            </div>
+
+            <div className="order-4 lg:order-none lg:col-span-8 lg:col-start-1 lg:row-start-2">
+              <HrQuestionBox />
             </div>
           </div>
         </motion.div>

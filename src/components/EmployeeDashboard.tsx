@@ -84,36 +84,33 @@ export default function EmployeeDashboard({
     setGreeting(getTimeGreeting());
   }, []);
 
-  useEffect(() => {
-    let cancelled = false;
-
-    async function loadReviews() {
-      setLoading(true);
-      setError(null);
-      try {
-        const res = await fetch("/api/reviews");
-        const data = (await res.json()) as {
-          reviews?: ReviewItem[];
-          error?: string;
-        };
-        if (!res.ok) {
-          if (!cancelled) setError(data.error || "Could not load reviews.");
-          return;
-        }
-        if (!cancelled) {
-          setReviews(data.reviews ?? []);
-        }
-      } catch {
-        if (!cancelled) setError("Network error while loading reviews.");
-      } finally {
-        if (!cancelled) setLoading(false);
+  const loadReviews = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/reviews");
+      if (res.status === 401) {
+        window.location.href = "/login?expired=1";
+        return;
       }
+      const data = (await res.json()) as {
+        reviews?: ReviewItem[];
+        error?: string;
+      };
+      if (!res.ok) {
+        setError(data.error || "Could not load reviews.");
+        return;
+      }
+      setReviews(data.reviews ?? []);
+    } catch {
+      setError("Network error while loading reviews.");
+    } finally {
+      setLoading(false);
     }
+  };
 
+  useEffect(() => {
     void loadReviews();
-    return () => {
-      cancelled = true;
-    };
   }, []);
 
   const summary = useMemo(() => {
@@ -143,10 +140,7 @@ export default function EmployeeDashboard({
       className="mx-auto max-w-[1100px] space-y-6 px-4 py-8 sm:px-6"
     >
       <div>
-        <h1
-          className="text-2xl font-semibold tracking-tight"
-          style={{ color: "var(--text)" }}
-        >
+        <h1 className="page-title" style={{ color: "var(--text)" }}>
           {greeting}, {firstName}
         </h1>
         <p className="mt-1 text-sm" style={{ color: "var(--text-muted)" }}>
@@ -155,9 +149,9 @@ export default function EmployeeDashboard({
       </div>
 
       {error && (
-        <p
+        <div
           role="alert"
-          className="px-4 py-3 text-sm"
+          className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm"
           style={{
             backgroundColor: "var(--error-bg)",
             border: "1px solid var(--error-border)",
@@ -165,12 +159,19 @@ export default function EmployeeDashboard({
             borderRadius: "var(--radius-control)",
           }}
         >
-          {error}
-        </p>
+          <span>{error}</span>
+          <button
+            type="button"
+            onClick={() => void loadReviews()}
+            className="btn-secondary h-8 px-3 text-xs"
+          >
+            Try again
+          </button>
+        </div>
       )}
 
       {!loading && summary && (
-        <section className="card-surface flex flex-wrap items-center justify-between gap-6 p-6">
+        <section className="card-surface flex flex-col gap-4 p-6 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-baseline gap-4">
             <div>
               <p

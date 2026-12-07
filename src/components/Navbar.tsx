@@ -1,7 +1,8 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import Avatar from "./Avatar";
 import type { SessionUser } from "@/lib/auth";
 
 export default function Navbar({ user }: { user: SessionUser }) {
@@ -9,10 +10,14 @@ export default function Navbar({ user }: { user: SessionUser }) {
   const [signingOut, setSigningOut] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [isDark, setIsDark] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const saved = localStorage.getItem("crystal_theme");
-    const systemDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+    const systemDark = window.matchMedia(
+      "(prefers-color-scheme: dark)"
+    ).matches;
     setIsDark(saved === "dark" || (!saved && systemDark));
 
     function onScroll() {
@@ -21,6 +26,23 @@ export default function Navbar({ user }: { user: SessionUser }) {
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  useEffect(() => {
+    function onClickOutside(e: MouseEvent) {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setMenuOpen(false);
+      }
+    }
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") setMenuOpen(false);
+    }
+    document.addEventListener("mousedown", onClickOutside);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onClickOutside);
+      document.removeEventListener("keydown", onKeyDown);
+    };
   }, []);
 
   function toggleTheme() {
@@ -67,7 +89,10 @@ export default function Navbar({ user }: { user: SessionUser }) {
         boxShadow: scrolled ? "0 2px 8px rgba(0, 0, 0, 0.05)" : "none",
       }}
     >
-      <div className="mx-auto flex h-14 max-w-[1100px] items-center justify-between gap-3 px-4 sm:px-6">
+      <nav
+        aria-label="Primary"
+        className="mx-auto flex h-14 max-w-[1100px] items-center justify-between gap-3 px-4 sm:px-6"
+      >
         <span
           className="text-[15px] font-semibold tracking-tight"
           style={{ color: "var(--text)" }}
@@ -75,7 +100,8 @@ export default function Navbar({ user }: { user: SessionUser }) {
           Crystal People
         </span>
 
-        <div className="flex items-center gap-2 sm:gap-2.5">
+        {/* Desktop controls */}
+        <div className="hidden items-center gap-2.5 sm:flex">
           {isManager && (
             <button
               type="button"
@@ -83,7 +109,7 @@ export default function Navbar({ user }: { user: SessionUser }) {
                 window.dispatchEvent(new CustomEvent("crystal:open-palette"))
               }
               title="Open command palette (Ctrl+K / Cmd+K)"
-              className="btn-ghost hidden sm:inline-flex text-xs"
+              className="btn-ghost text-xs"
               style={{
                 border: "1px solid var(--border)",
                 height: "30px",
@@ -138,7 +164,8 @@ export default function Navbar({ user }: { user: SessionUser }) {
           </button>
 
           <span
-            className="hidden text-sm sm:inline"
+            className="max-w-[160px] truncate text-sm"
+            title={user.name}
             style={{ color: "var(--text)" }}
           >
             {user.name}
@@ -163,7 +190,92 @@ export default function Navbar({ user }: { user: SessionUser }) {
             {signingOut ? "Signing out..." : "Sign out"}
           </button>
         </div>
-      </div>
+
+        {/* Mobile compact user menu */}
+        <div ref={menuRef} className="relative flex items-center gap-1.5 sm:hidden">
+          <button
+            type="button"
+            onClick={() => setMenuOpen((o) => !o)}
+            aria-expanded={menuOpen}
+            aria-haspopup="menu"
+            aria-label="Open account menu"
+            className="flex h-11 items-center gap-2 rounded-lg px-1.5"
+          >
+            <Avatar name={user.name} size="md" />
+          </button>
+
+          {menuOpen && (
+            <div
+              role="menu"
+              className="absolute top-full right-0 z-50 mt-1.5 w-60 p-2 shadow-lg"
+              style={{
+                backgroundColor: "var(--surface)",
+                border: "1px solid var(--border-strong)",
+                borderRadius: "var(--radius-card)",
+              }}
+            >
+              <div
+                className="px-2.5 py-2"
+                style={{ borderBottom: "1px solid var(--border)" }}
+              >
+                <p
+                  className="truncate text-sm font-medium"
+                  title={user.name}
+                  style={{ color: "var(--text)" }}
+                >
+                  {user.name}
+                </p>
+                <p className="text-xs" style={{ color: "var(--text-muted)" }}>
+                  {roleLabel}
+                </p>
+              </div>
+
+              <div className="mt-1 space-y-0.5">
+                {isManager && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      window.dispatchEvent(
+                        new CustomEvent("crystal:open-palette")
+                      );
+                    }}
+                    className="flex w-full items-center justify-between rounded-md px-2.5 py-2 text-left text-sm"
+                    style={{ color: "var(--text)" }}
+                  >
+                    <span>Quick jump</span>
+                    <span className="text-xs" style={{ color: "var(--text-faint)" }}>
+                      ⌘K
+                    </span>
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={toggleTheme}
+                  className="flex w-full items-center justify-between rounded-md px-2.5 py-2 text-left text-sm"
+                  style={{ color: "var(--text)" }}
+                >
+                  <span>{isDark ? "Light mode" : "Dark mode"}</span>
+                </button>
+
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={handleSignOut}
+                  disabled={signingOut}
+                  className="flex w-full items-center rounded-md px-2.5 py-2 text-left text-sm"
+                  style={{ color: "var(--error-text)" }}
+                >
+                  {signingOut ? "Signing out..." : "Sign out"}
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      </nav>
     </header>
   );
 }

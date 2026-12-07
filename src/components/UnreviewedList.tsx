@@ -108,6 +108,7 @@ export default function UnreviewedList({
                         <div className="min-w-0">
                           <p
                             className="truncate text-sm font-medium"
+                            title={emp.name}
                             style={{ color: "var(--text)" }}
                           >
                             {emp.name}

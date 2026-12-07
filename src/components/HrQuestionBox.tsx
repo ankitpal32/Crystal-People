@@ -34,6 +34,10 @@ export default function HrQuestionBox() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ question: trimmed }),
       });
+      if (res.status === 401) {
+        window.location.href = "/login?expired=1";
+        return;
+      }
       const data = (await res.json()) as HrQueryResponse & { error?: string };
       if (!res.ok) {
         setError(data.error || "Could not run query.");
@@ -127,9 +131,9 @@ export default function HrQuestionBox() {
       </div>
 
       {error && (
-        <p
+        <div
           role="alert"
-          className="mt-3 px-3 py-2 text-xs"
+          className="mt-3 flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-xs"
           style={{
             backgroundColor: "var(--error-bg)",
             border: "1px solid var(--error-border)",
@@ -137,8 +141,15 @@ export default function HrQuestionBox() {
             borderRadius: "var(--radius-control)",
           }}
         >
-          {error}
-        </p>
+          <span>{error}</span>
+          <button
+            type="button"
+            onClick={() => void runQuestion(question)}
+            className="font-medium underline"
+          >
+            Try again
+          </button>
+        </div>
       )}
 
       {result && (
@@ -162,62 +173,90 @@ export default function HrQuestionBox() {
             {result.summary}
           </p>
           {sortedItems.length > 0 && (
-            <div className="mt-3 overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead>
-                  <tr
-                    style={{
-                      borderBottom: "1px solid var(--border)",
-                      color: "var(--text-muted)",
-                    }}
+            <>
+              {/* Stacked cards under 640px */}
+              <ul
+                className="mt-3 divide-y sm:hidden"
+                style={{ borderColor: "var(--border)" }}
+              >
+                {sortedItems.map((item, idx) => (
+                  <li
+                    key={`${item.label}-${idx}`}
+                    style={{ borderColor: "var(--border)" }}
+                    className="py-2 text-xs first:pt-0 last:pb-0"
                   >
-                    <th className="pb-1.5 font-medium">
-                      <button
-                        type="button"
-                        onClick={() => toggleSort("label")}
-                        className="hover:underline"
-                      >
-                        Item {sortCol === "label" ? (sortAsc ? "↑" : "↓") : ""}
-                      </button>
-                    </th>
-                    <th className="pb-1.5 text-right font-medium">
-                      <button
-                        type="button"
-                        onClick={() => toggleSort("detail")}
-                        className="hover:underline"
-                      >
-                        Detail{" "}
-                        {sortCol === "detail" ? (sortAsc ? "↑" : "↓") : ""}
-                      </button>
-                    </th>
-                  </tr>
-                </thead>
-                <tbody
-                  className="divide-y"
-                  style={{ borderColor: "var(--border)" }}
-                >
-                  {sortedItems.map((item, idx) => (
-                    <tr
-                      key={`${item.label}-${idx}`}
-                      style={{ borderColor: "var(--border)" }}
+                    <p className="font-medium" style={{ color: "var(--text)" }}>
+                      {item.label}
+                    </p>
+                    <p
+                      className="tabular-nums mt-0.5"
+                      style={{ color: "var(--text-muted)" }}
                     >
-                      <td
-                        className="py-2 font-medium"
-                        style={{ color: "var(--text)" }}
-                      >
-                        {item.label}
-                      </td>
-                      <td
-                        className="tabular-nums py-2 text-right"
-                        style={{ color: "var(--text-muted)" }}
-                      >
-                        {item.detail}
-                      </td>
+                      {item.detail}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+
+              {/* Sortable table on >= 640px */}
+              <div className="mt-3 hidden overflow-x-auto sm:block">
+                <table className="w-full text-left text-xs">
+                  <thead>
+                    <tr
+                      style={{
+                        borderBottom: "1px solid var(--border)",
+                        color: "var(--text-muted)",
+                      }}
+                    >
+                      <th className="pb-1.5 font-medium">
+                        <button
+                          type="button"
+                          onClick={() => toggleSort("label")}
+                          className="hover:underline"
+                        >
+                          Item{" "}
+                          {sortCol === "label" ? (sortAsc ? "↑" : "↓") : ""}
+                        </button>
+                      </th>
+                      <th className="pb-1.5 text-right font-medium">
+                        <button
+                          type="button"
+                          onClick={() => toggleSort("detail")}
+                          className="hover:underline"
+                        >
+                          Detail{" "}
+                          {sortCol === "detail" ? (sortAsc ? "↑" : "↓") : ""}
+                        </button>
+                      </th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody
+                    className="divide-y"
+                    style={{ borderColor: "var(--border)" }}
+                  >
+                    {sortedItems.map((item, idx) => (
+                      <tr
+                        key={`${item.label}-${idx}`}
+                        style={{ borderColor: "var(--border)" }}
+                      >
+                        <td
+                          className="py-2 font-medium"
+                          style={{ color: "var(--text)" }}
+                        >
+                          {item.label}
+                        </td>
+                        <td
+                          className="tabular-nums py-2 text-right"
+                          style={{ color: "var(--text-muted)" }}
+                        >
+                          {item.detail}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
           )}
         </motion.div>
       )}

@@ -118,6 +118,7 @@
 
 html {
   scroll-behavior: smooth;
+  overflow-x: clip;
 }
 
 body {
@@ -127,8 +128,17 @@ body {
     BlinkMacSystemFont, "Segoe UI", sans-serif;
   font-size: 14px;
   line-height: 1.5;
+  padding-bottom: env(safe-area-inset-bottom);
+  overflow-x: clip;
   -webkit-font-smoothing: antialiased;
   transition: background-color 200ms ease, color 200ms ease;
+}
+
+.page-title {
+  font-size: clamp(1.25rem, 2.5vw, 1.5rem);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
 }
 
 .tabular-nums {
@@ -140,6 +150,7 @@ body {
   border: 1px solid var(--border);
   border-radius: var(--radius-card);
   box-shadow: var(--shadow-card);
+  min-width: 0;
   animation: cardEnter 180ms ease-out;
 }
 
@@ -149,7 +160,14 @@ body {
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-control);
   color: var(--text);
+  font-size: 16px;
   transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+@media (min-width: 640px) {
+  .control-input {
+    font-size: 14px;
+  }
 }
 
 .control-input:focus {

@@ -31,6 +31,7 @@ export default function TrendSummaryCard({
 }) {
   const [data, setData] = useState<TrendSummaryData | null>(null);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(false);
   const [checkedActions, setCheckedActions] = useState<Record<string, boolean>>(
     {}
   );
@@ -46,14 +47,22 @@ export default function TrendSummaryCard({
 
   const loadSummary = useCallback(async (refresh = false) => {
     setLoading(true);
+    setError(false);
     try {
       const url = refresh ? "/api/ai/summary?refresh=1" : "/api/ai/summary";
       const res = await fetch(url);
-      if (!res.ok) return;
+      if (res.status === 401) {
+        window.location.href = "/login?expired=1";
+        return;
+      }
+      if (!res.ok) {
+        setError(true);
+        return;
+      }
       const json = (await res.json()) as TrendSummaryData;
       setData(json);
     } catch {
-      // Keep timeline usable if summary fails.
+      setError(true);
     } finally {
       setLoading(false);
     }
@@ -153,9 +162,20 @@ export default function TrendSummaryCard({
           )}
         </motion.div>
       ) : (
-        <p className="mt-3 text-sm" style={{ color: "var(--text-muted)" }}>
-          Trend summary is unavailable right now.
-        </p>
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm">
+          <span style={{ color: "var(--text-muted)" }}>
+            {error
+              ? "Could not load your summary."
+              : "Trend summary is unavailable right now."}
+          </span>
+          <button
+            type="button"
+            onClick={() => void loadSummary(false)}
+            className="btn-secondary h-8 px-3 text-xs"
+          >
+            Try again
+          </button>
+        </div>
       )}
     </section>
   );

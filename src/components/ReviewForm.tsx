@@ -136,7 +136,7 @@ function ScoreRow({
                 onKeyDown={(e) => handleKeyDown(e, score)}
                 onMouseEnter={() => setHoveredScore(score)}
                 onMouseLeave={() => setHoveredScore(null)}
-                className="tabular-nums relative flex h-9 w-9 items-center justify-center text-sm font-medium transition-colors focus-visible:outline-none"
+                className="tabular-nums relative flex h-11 w-11 items-center justify-center text-sm font-medium transition-colors focus-visible:outline-none"
                 style={{
                   borderRadius: "var(--radius-control)",
                   color: active ? colors.text : "var(--text)",
@@ -210,6 +210,8 @@ export default function ReviewForm({
   const [rewriting, setRewriting] = useState(false);
   const [rewriteSuggestion, setRewriteSuggestion] =
     useState<RewriteSuggestion | null>(null);
+  const [employeeError, setEmployeeError] = useState<string | null>(null);
+  const [commentError, setCommentError] = useState<string | null>(null);
   const [inlineError, setInlineError] = useState<string | null>(null);
 
   const selectedEmployee = employees.find((e) => e.id === selectedEmployeeId);
@@ -286,6 +288,10 @@ export default function ReviewForm({
         }),
       });
 
+      if (res.status === 401) {
+        window.location.href = "/login?expired=1";
+        return;
+      }
       const data = (await res.json()) as {
         review?: { id: string };
         error?: string;
@@ -319,14 +325,18 @@ export default function ReviewForm({
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setInlineError(null);
+    setEmployeeError(null);
+    setCommentError(null);
 
     const trimmed = comment.trim();
     if (!selectedEmployeeId) {
-      setInlineError("Please choose an employee.");
+      setEmployeeError("Please choose an employee.");
+      document.getElementById("employee-combobox")?.focus();
       return;
     }
     if (trimmed.length < 3) {
-      setInlineError("Please add a brief comment (at least 3 characters).");
+      setCommentError("Please add a brief comment (at least 3 characters).");
+      commentRef.current?.focus();
       return;
     }
 
@@ -416,9 +426,19 @@ export default function ReviewForm({
           selectedId={selectedEmployeeId}
           onSelect={(id) => {
             setInlineError(null);
+            setEmployeeError(null);
             onEmployeeChange(id);
           }}
         />
+        {employeeError && (
+          <p
+            role="alert"
+            className="-mt-4 text-xs"
+            style={{ color: "var(--error-text)" }}
+          >
+            {employeeError}
+          </p>
+        )}
 
         {selectedEmployee?.reviewed && (
           <p
@@ -520,16 +540,28 @@ export default function ReviewForm({
             ref={commentRef}
             rows={4}
             value={comment}
-            onChange={(e) => setComment(e.target.value)}
+            onChange={(e) => {
+              setComment(e.target.value);
+              if (e.target.value.trim().length >= 3) setCommentError(null);
+            }}
             placeholder="Share concrete observations from this month..."
-            className="mt-1.5 w-full p-3 text-sm transition-colors focus:outline-none"
+            className="mt-1.5 w-full p-3 text-base transition-colors focus:outline-none sm:text-sm"
             style={{
               backgroundColor: "var(--surface)",
-              border: "1px solid var(--border-strong)",
+              border: `1px solid ${commentError ? "var(--error-border)" : "var(--border-strong)"}`,
               borderRadius: "var(--radius-control)",
               color: "var(--text)",
             }}
           />
+          {commentError && (
+            <p
+              role="alert"
+              className="mt-1 text-xs"
+              style={{ color: "var(--error-text)" }}
+            >
+              {commentError}
+            </p>
+          )}
 
           <div className="mt-1 flex items-center justify-between text-xs">
             <span style={{ color: quality.color }}>{quality.label}</span>
