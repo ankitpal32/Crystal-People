@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import ReviewForm from "./ReviewForm";
 import UnreviewedList, { type EmployeeStatus } from "./UnreviewedList";
+import HrQuestionBox from "./HrQuestionBox";
 
 function getCurrentMonth(): string {
   const now = new Date();
@@ -61,7 +62,7 @@ export default function ManagerDashboard() {
       )}
 
       <div className="grid gap-6 lg:grid-cols-3">
-        <div className="lg:col-span-2">
+        <div className="space-y-6 lg:col-span-2">
           <ReviewForm
             month={month}
             employees={employees}
@@ -70,6 +71,7 @@ export default function ManagerDashboard() {
             onEmployeeChange={setSelectedEmployeeId}
             onReviewSubmitted={() => void fetchEmployees(month)}
           />
+          <HrQuestionBox />
         </div>
 
         <div>

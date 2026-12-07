@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import ReviewTimeline, { type ReviewItem } from "./ReviewTimeline";
+import TrendSummaryCard from "./TrendSummaryCard";
 
 export default function EmployeeDashboard({
   employeeName,
@@ -61,7 +62,7 @@ export default function EmployeeDashboard({
         </p>
       )}
 
-      {/* Phase 4 will render TrendSummaryCard here when reviews.length > 0 */}
+      <TrendSummaryCard hasReviews={reviews.length > 0} />
 
       <ReviewTimeline reviews={reviews} loading={loading} />
     </main>
