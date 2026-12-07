@@ -30,11 +30,11 @@ create index if not exists idx_reviews_employee_month on reviews (employee_id, m
 
 create table if not exists ai_summaries (
   employee_id uuid not null references employees(id) on delete cascade,
-  latest_review_id uuid not null references reviews(id) on delete cascade,
+  last_review_id uuid not null references reviews(id) on delete cascade,
   summary text not null,
   actions jsonb not null default '[]'::jsonb,
   created_at timestamptz not null default now(),
-  primary key (employee_id, latest_review_id)
+  primary key (employee_id, last_review_id)
 );
 
 -- Role protection is enforced in Next.js server routes using the httpOnly session cookie.
