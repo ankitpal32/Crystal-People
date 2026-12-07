@@ -38,7 +38,7 @@ with months as (
 insert into reviews (employee_id, reviewer_id, month, output_quality, attendance, teamwork, comment, ai_flag)
 select * from (
   -- 2 months ago (all 20 employees reviewed)
-  select '00000000-0000-4000-8000-000000000101'::uuid, '00000000-0000-4000-8000-000000000002'::uuid, m2, 4, 5, 4, 'Delivered the billing API refactor ahead of schedule with clean unit tests.', null from months
+  select '00000000-0000-4000-8000-000000000101'::uuid, '00000000-0000-4000-8000-000000000002'::uuid, m2, 4, 5, 4, 'Delivered the billing API refactor ahead of schedule with clean unit tests.', null::jsonb from months
   union all select '00000000-0000-4000-8000-000000000102'::uuid, '00000000-0000-4000-8000-000000000002'::uuid, m2, 5, 5, 5, 'Mentored two junior engineers and resolved three production bugs cleanly.', null from months
   union all select '00000000-0000-4000-8000-000000000103'::uuid, '00000000-0000-4000-8000-000000000002'::uuid, m2, 3, 2, 3, 'Code quality is acceptable, though missed morning standups twice this month.', null from months
   union all select '00000000-0000-4000-8000-000000000104'::uuid, '00000000-0000-4000-8000-000000000001'::uuid, m2, 4, 4, 5, 'Clear PRDs and smooth handoffs with engineering during sprint planning.', null from months
