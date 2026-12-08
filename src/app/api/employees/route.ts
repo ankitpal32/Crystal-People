@@ -1,7 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/auth";
-import { isManagerRole } from "@/lib/users";
-import { getSupabaseClient } from "@/lib/supabase";
+import { DEMO_USERS, isManagerRole } from "@/lib/users";
+import {
+  formatSupabaseError,
+  getSupabaseClient,
+  isSupabaseConfigured,
+} from "@/lib/supabase";
 
 function normalizeMonth(raw: string | null): string | null {
   if (!raw) {
@@ -37,6 +41,27 @@ export async function GET(req: NextRequest) {
     );
   }
 
+  // Local demo fallback only when Supabase env vars are not configured.
+  if (!isSupabaseConfigured()) {
+    const demoEmployees = DEMO_USERS.filter((u) => u.role === "employee")
+      .sort((a, b) => a.name.localeCompare(b.name))
+      .map((emp) => ({
+        id: emp.id,
+        name: emp.name,
+        email: emp.email,
+        role: emp.role,
+        department: emp.department,
+        reviewed: false,
+        review: null,
+      }));
+
+    return NextResponse.json({
+      month: month.slice(0, 7),
+      employees: demoEmployees,
+      demoFallback: true,
+    });
+  }
+
   try {
     const supabase = getSupabaseClient();
 
@@ -47,7 +72,10 @@ export async function GET(req: NextRequest) {
       .order("name", { ascending: true });
 
     if (empError) {
-      return NextResponse.json({ error: empError.message }, { status: 500 });
+      return NextResponse.json(
+        { error: formatSupabaseError(empError.message) },
+        { status: 500 }
+      );
     }
 
     const { data: reviews, error: revError } = await supabase
@@ -58,7 +86,10 @@ export async function GET(req: NextRequest) {
       .eq("month", month);
 
     if (revError) {
-      return NextResponse.json({ error: revError.message }, { status: 500 });
+      return NextResponse.json(
+        { error: formatSupabaseError(revError.message) },
+        { status: 500 }
+      );
     }
 
     const reviewByEmployee = new Map(
@@ -80,6 +111,9 @@ export async function GET(req: NextRequest) {
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Server error";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return NextResponse.json(
+      { error: formatSupabaseError(message) },
+      { status: 500 }
+    );
   }
 }
