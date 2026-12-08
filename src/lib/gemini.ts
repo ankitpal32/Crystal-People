@@ -1,5 +1,5 @@
 const GEMINI_ENDPOINT =
-  "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent";
+  "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent";
 
 export function stripMarkdownFences(raw: string): string {
   const trimmed = raw.trim();
@@ -7,9 +7,70 @@ export function stripMarkdownFences(raw: string): string {
   return fenceMatch ? fenceMatch[1].trim() : trimmed;
 }
 
+export type GeminiErrorType =
+  | "missing_key"
+  | "invalid_key"
+  | "quota_exceeded"
+  | "model_unavailable"
+  | "network_error"
+  | "parse_error"
+  | "unknown";
+
 export type GeminiResult<T> =
   | { ok: true; data: T }
-  | { ok: false; reason: string };
+  | { ok: false; reason: string; errorType: GeminiErrorType };
+
+class GeminiApiError extends Error {
+  errorType: GeminiErrorType;
+  constructor(message: string, errorType: GeminiErrorType) {
+    super(message);
+    this.errorType = errorType;
+  }
+}
+
+function classifyGeminiHttpError(
+  status: number,
+  apiMessage: string
+): { errorType: GeminiErrorType; reason: string } {
+  const lower = apiMessage.toLowerCase();
+
+  if (
+    status === 401 ||
+    status === 403 ||
+    lower.includes("api key") ||
+    lower.includes("credentials") ||
+    lower.includes("unauthenticated")
+  ) {
+    return {
+      errorType: "invalid_key",
+      reason: `Gemini API key rejected (HTTP ${status}): ${apiMessage}`,
+    };
+  }
+
+  if (
+    status === 429 ||
+    lower.includes("quota") ||
+    lower.includes("rate limit") ||
+    lower.includes("resource_exhausted")
+  ) {
+    return {
+      errorType: "quota_exceeded",
+      reason: `Gemini free-tier quota or rate limit reached (HTTP ${status}): ${apiMessage}`,
+    };
+  }
+
+  if (status === 404 || lower.includes("not found") || lower.includes("model")) {
+    return {
+      errorType: "model_unavailable",
+      reason: `Configured Gemini model unavailable (HTTP ${status}): ${apiMessage}`,
+    };
+  }
+
+  return {
+    errorType: "unknown",
+    reason: `Gemini HTTP ${status}: ${apiMessage}`,
+  };
+}
 
 async function callGeminiOnce(
   apiKey: string,
@@ -21,29 +82,44 @@ async function callGeminiOnce(
   const timer = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
-    const res = await fetch(`${GEMINI_ENDPOINT}?key=${encodeURIComponent(apiKey)}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      signal: controller.signal,
-      body: JSON.stringify({
-        systemInstruction: {
-          parts: [{ text: systemPrompt }],
-        },
-        contents: [
-          {
-            role: "user",
-            parts: [{ text: userPrompt }],
+    const res = await fetch(
+      `${GEMINI_ENDPOINT}?key=${encodeURIComponent(apiKey)}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: controller.signal,
+        body: JSON.stringify({
+          systemInstruction: {
+            parts: [{ text: systemPrompt }],
           },
-        ],
-        generationConfig: {
-          responseMimeType: "application/json",
-          temperature: 0.2,
-        },
-      }),
-    });
+          contents: [
+            {
+              role: "user",
+              parts: [{ text: userPrompt }],
+            },
+          ],
+          generationConfig: {
+            responseMimeType: "application/json",
+            temperature: 0.2,
+          },
+        }),
+      }
+    );
 
     if (!res.ok) {
-      throw new Error(`Gemini HTTP ${res.status}`);
+      let apiMessage = res.statusText || "Request failed";
+      try {
+        const errBody = (await res.json()) as {
+          error?: { message?: string };
+        };
+        if (errBody.error?.message) {
+          apiMessage = errBody.error.message;
+        }
+      } catch {
+        // Keep statusText if response body is not JSON.
+      }
+      const classified = classifyGeminiHttpError(res.status, apiMessage);
+      throw new GeminiApiError(classified.reason, classified.errorType);
     }
 
     const payload = (await res.json()) as {
@@ -54,7 +130,10 @@ async function callGeminiOnce(
 
     const text = payload.candidates?.[0]?.content?.parts?.[0]?.text;
     if (!text) {
-      throw new Error("Empty response from Gemini");
+      throw new GeminiApiError(
+        "Gemini returned an empty response.",
+        "parse_error"
+      );
     }
     return text;
   } finally {
@@ -68,9 +147,13 @@ export async function callGeminiJson<T>(options: {
   validate: (value: unknown) => value is T;
   timeoutMs?: number;
 }): Promise<GeminiResult<T>> {
-  const apiKey = process.env.GEMINI_API_KEY;
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey || apiKey === "your-google-gemini-api-key") {
-    return { ok: false, reason: "GEMINI_API_KEY is not configured." };
+    return {
+      ok: false,
+      errorType: "missing_key",
+      reason: "GEMINI_API_KEY is not configured in .env.",
+    };
   }
 
   const timeoutMs = options.timeoutMs ?? 8000;
@@ -97,22 +180,37 @@ export async function callGeminiJson<T>(options: {
       }
 
       if (attempt === 1) {
-        return { ok: false, reason: "AI response did not match expected schema." };
+        return {
+          ok: false,
+          errorType: "parse_error",
+          reason: "Gemini response did not match the expected JSON format.",
+        };
       }
     } catch (err) {
+      if (err instanceof GeminiApiError) {
+        return { ok: false, errorType: err.errorType, reason: err.message };
+      }
       const isParseError = err instanceof SyntaxError;
       if (isParseError && attempt === 0) {
         continue;
       }
-      const reason =
-        err instanceof Error && err.name === "AbortError"
-          ? "AI request timed out."
-          : err instanceof Error
-          ? err.message
-          : "AI request failed.";
-      return { ok: false, reason };
+      if (err instanceof Error && err.name === "AbortError") {
+        return {
+          ok: false,
+          errorType: "network_error",
+          reason: "Gemini request timed out.",
+        };
+      }
+      return {
+        ok: false,
+        errorType: isParseError ? "parse_error" : "network_error",
+        reason:
+          err instanceof Error
+            ? `Network or AI error: ${err.message}`
+            : "AI request failed.",
+      };
     }
   }
 
-  return { ok: false, reason: "AI request failed." };
+  return { ok: false, errorType: "unknown", reason: "AI request failed." };
 }

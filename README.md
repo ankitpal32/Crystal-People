@@ -49,7 +49,7 @@ All 23 demo accounts (1 admin-manager, 2 managers, and 20 employees) live in `sr
 
 ## AI features (and why I chose them)
 
-All AI calls go through `src/lib/gemini.ts` on the server using Google Gemini Flash (`gemini-2.5-flash`), with an 8-second timeout, strict JSON parsing, markdown-fence stripping, a single retry on parse failure, and a graceful fallback if the API fails or hits free-tier limits.
+All AI calls go through `src/lib/gemini.ts` on the server using Google Gemini Flash (`gemini-3.5-flash-lite`), with an 8-second timeout, strict JSON parsing, markdown-fence stripping, a single retry on parse failure, and a graceful fallback if the API fails or hits free-tier limits.
 
 - **Consistency check (`/api/ai/consistency`):** Before saving a review, the server checks if the 1–5 scores match the written comment. If a manager gives 5/5/5 while writing about lateness or missed deadlines, the UI warns them with **Edit review** or **Submit anyway** and stores any flag in `reviews.ai_flag`.
 - **Feedback helper (`/api/ai/rewrite`):** On demand, offers a clearer, more specific rewrite for short or vague comments. The manager has to click **Use suggestion** to apply it—it never overwrites their text automatically.

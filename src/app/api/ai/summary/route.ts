@@ -110,6 +110,8 @@ export async function GET(req: Request) {
         ],
         cached: false,
         fallback: true,
+        fallbackReason: aiResult.reason,
+        errorType: aiResult.errorType,
       });
     }
 

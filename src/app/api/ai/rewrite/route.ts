@@ -65,9 +65,10 @@ Draft comment: "${comment}"`;
   if (!result.ok) {
     return NextResponse.json({
       needs_improvement: false,
-      reason: "Feedback helper unavailable right now.",
+      reason: result.reason,
       rewrite: "",
       fallback: true,
+      errorType: result.errorType,
     });
   }
 

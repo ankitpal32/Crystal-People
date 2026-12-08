@@ -252,9 +252,15 @@ export default function ReviewForm({
         if (!res.ok) return;
         const json = (await res.json()) as ConsistencyWarning & {
           fallback?: boolean;
+          fallbackReason?: string;
         };
-        if (!cancelled && !json.fallback) {
-          setConsistencyResult(json);
+        if (!cancelled) {
+          if (json.fallback && json.fallbackReason) {
+            setInlineError(json.fallbackReason);
+            setConsistencyResult(null);
+          } else {
+            setConsistencyResult(json);
+          }
         }
       } catch {
         // Silent fallback if AI is unavailable.

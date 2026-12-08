@@ -10,6 +10,7 @@ interface TrendSummaryData {
   created_at?: string;
   cached: boolean;
   fallback?: boolean;
+  fallbackReason?: string;
 }
 
 function formatGeneratedAt(iso?: string): string {
@@ -134,6 +135,12 @@ export default function TrendSummaryCard({
           >
             {data.summary}
           </p>
+
+          {data.fallback && data.fallbackReason && (
+            <p className="text-xs" style={{ color: "var(--warn-text)" }}>
+              AI summary fallback: {data.fallbackReason}
+            </p>
+          )}
 
           {data.actions.length > 0 && (
             <ul className="space-y-2">
