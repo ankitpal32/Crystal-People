@@ -2,8 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { CheckCircle2, Send, Wand2 } from "lucide-react";
 import EmployeeCombobox from "./EmployeeCombobox";
 import ScoreBadge from "./ScoreBadge";
+import ConfirmDialog from "./ConfirmDialog";
 import type { EmployeeStatus } from "./UnreviewedList";
 import { slideDown } from "@/lib/motion";
 
@@ -205,7 +207,7 @@ export default function ReviewForm({
   const [checkingConsistency, setCheckingConsistency] = useState(false);
   const [consistencyResult, setConsistencyResult] =
     useState<ConsistencyWarning | null>(null);
-  const [confirmOverride, setConfirmOverride] = useState(false);
+  const [confirmDialogOpen, setConfirmDialogOpen] = useState(false);
 
   const [rewriting, setRewriting] = useState(false);
   const [rewriteSuggestion, setRewriteSuggestion] =
@@ -230,14 +232,14 @@ export default function ReviewForm({
     const trimmed = comment.trim();
     if (trimmed.length < 12) {
       setConsistencyResult(null);
-      setConfirmOverride(false);
+      setConfirmDialogOpen(false);
       return;
     }
 
     let cancelled = false;
     const timer = setTimeout(async () => {
       setCheckingConsistency(true);
-      setConfirmOverride(false);
+      setConfirmDialogOpen(false);
       try {
         const res = await fetch("/api/ai/consistency", {
           method: "POST",
@@ -313,7 +315,7 @@ export default function ReviewForm({
       setTimeout(() => setSavedCheck(false), 600);
       setComment("");
       setConsistencyResult(null);
-      setConfirmOverride(false);
+      setConfirmDialogOpen(false);
       setRewriteSuggestion(null);
       onReviewSubmitted(
         data.review.id,
@@ -347,11 +349,7 @@ export default function ReviewForm({
     }
 
     if (consistencyResult && !consistencyResult.consistent) {
-      if (!confirmOverride) {
-        setConfirmOverride(true);
-        return;
-      }
-      await saveReview(consistencyResult);
+      setConfirmDialogOpen(true);
       return;
     }
 
@@ -517,13 +515,14 @@ export default function ReviewForm({
               ) : (
                 consistencyResult?.consistent && (
                   <span
-                    className="px-2 py-0.5 text-[11px] font-medium"
+                    className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-medium"
                     style={{
                       backgroundColor: "var(--score-high-bg)",
                       color: "var(--score-high-text)",
                       borderRadius: "var(--radius-pill)",
                     }}
                   >
+                    <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
                     Looks consistent
                   </span>
                 )
@@ -537,6 +536,7 @@ export default function ReviewForm({
               className="btn-ghost text-xs"
               style={{ color: "var(--accent)" }}
             >
+              <Wand2 className="h-3.5 w-3.5" aria-hidden="true" />
               {rewriting ? "Drafting..." : "Help me make this more specific"}
             </button>
           </div>
@@ -700,7 +700,7 @@ export default function ReviewForm({
                 <button
                   type="button"
                   onClick={() => {
-                    setConfirmOverride(false);
+                    setConfirmDialogOpen(false);
                     commentRef.current?.focus();
                   }}
                   className="btn-secondary"
@@ -710,26 +710,33 @@ export default function ReviewForm({
                 <button
                   type="button"
                   disabled={submitting}
-                  onClick={() => {
-                    if (!confirmOverride) {
-                      setConfirmOverride(true);
-                      return;
-                    }
-                    void saveReview(consistencyResult);
-                  }}
+                  onClick={() => setConfirmDialogOpen(true)}
                   className="btn-primary"
                   style={{ backgroundColor: "var(--warn-border)" }}
                 >
-                  {submitting
-                    ? "Saving..."
-                    : confirmOverride
-                    ? "Click again to confirm"
-                    : "Submit anyway"}
+                  Submit anyway
                 </button>
               </div>
             </motion.div>
           )}
         </AnimatePresence>
+
+        <ConfirmDialog
+          open={confirmDialogOpen}
+          title="Submit review with mismatch warning?"
+          description={
+            consistencyResult?.issue ||
+            "The AI check noticed a mismatch between the numeric scores and written comment."
+          }
+          confirmLabel="Yes, submit review"
+          cancelLabel="Go back & edit"
+          busy={submitting}
+          onCancel={() => setConfirmDialogOpen(false)}
+          onConfirm={() => {
+            setConfirmDialogOpen(false);
+            void saveReview(consistencyResult);
+          }}
+        />
 
         {inlineError && (
           <p
@@ -753,11 +760,13 @@ export default function ReviewForm({
             whileTap={{ scale: 0.98 }}
             className="btn-primary"
           >
-            {submitting && (
+            {submitting ? (
               <span
                 aria-hidden="true"
                 className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white border-t-transparent"
               />
+            ) : (
+              <Send className="h-3.5 w-3.5" aria-hidden="true" />
             )}
             {savedCheck
               ? "Saved"

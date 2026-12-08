@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { Command, Layers, LogOut, Moon, Sun } from "lucide-react";
 import Avatar from "./Avatar";
 import type { SessionUser } from "@/lib/auth";
 
@@ -86,19 +87,39 @@ export default function Navbar({ user }: { user: SessionUser }) {
       style={{
         backgroundColor: "var(--surface)",
         borderBottom: "1px solid var(--border)",
-        boxShadow: scrolled ? "0 2px 8px rgba(0, 0, 0, 0.05)" : "none",
+        boxShadow: scrolled ? "0 2px 10px rgba(22, 27, 51, 0.06)" : "none",
       }}
     >
       <nav
         aria-label="Primary"
-        className="mx-auto flex h-14 max-w-[1100px] items-center justify-between gap-3 px-4 sm:px-6"
+        className="mx-auto flex h-14 max-w-[1200px] items-center justify-between gap-3 px-4 sm:px-6"
       >
-        <span
-          className="text-[15px] font-semibold tracking-tight"
-          style={{ color: "var(--text)" }}
-        >
-          Crystal People
-        </span>
+        <div className="flex items-center gap-2.5">
+          <span
+            className="flex h-7 w-7 items-center justify-center rounded-lg"
+            style={{
+              backgroundColor: "var(--accent-tint)",
+              color: "var(--accent)",
+            }}
+          >
+            <Layers className="h-4 w-4" aria-hidden="true" />
+          </span>
+          <span
+            className="text-[15px] font-semibold tracking-tight"
+            style={{ color: "var(--text)" }}
+          >
+            Crystal People
+          </span>
+          <span
+            className="hidden rounded-full px-2 py-0.5 text-[11px] font-medium sm:inline-block"
+            style={{
+              backgroundColor: "var(--surface-subtle)",
+              color: "var(--text-muted)",
+            }}
+          >
+            Lite
+          </span>
+        </div>
 
         {/* Desktop controls */}
         <div className="hidden items-center gap-2.5 sm:flex">
@@ -112,10 +133,11 @@ export default function Navbar({ user }: { user: SessionUser }) {
               className="btn-ghost text-xs"
               style={{
                 border: "1px solid var(--border)",
-                height: "30px",
-                padding: "0 8px",
+                height: "32px",
+                padding: "0 10px",
               }}
             >
+              <Command className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Quick jump</span>
               <kbd
                 className="px-1 text-[10px]"
@@ -138,56 +160,44 @@ export default function Navbar({ user }: { user: SessionUser }) {
             className="btn-ghost h-8 w-8 justify-center px-0"
           >
             {isDark ? (
-              <svg
-                aria-hidden="true"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth={1.75}
-                className="h-4 w-4"
-              >
-                <circle cx="12" cy="12" r="4" />
-                <path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41" />
-              </svg>
+              <Sun className="h-4 w-4" aria-hidden="true" />
             ) : (
-              <svg
-                aria-hidden="true"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth={1.75}
-                className="h-4 w-4"
-              >
-                <path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z" />
-              </svg>
+              <Moon className="h-4 w-4" aria-hidden="true" />
             )}
           </button>
 
-          <span
-            className="max-w-[160px] truncate text-sm"
-            title={user.name}
-            style={{ color: "var(--text)" }}
+          <div
+            className="flex items-center gap-2 pl-2"
+            style={{ borderLeft: "1px solid var(--border)" }}
           >
-            {user.name}
-          </span>
-          <span
-            className="px-2.5 py-0.5 text-xs font-medium"
-            style={{
-              backgroundColor: "var(--surface-subtle)",
-              color: "var(--text-muted)",
-              border: "1px solid var(--border)",
-              borderRadius: "var(--radius-pill)",
-            }}
-          >
-            {roleLabel}
-          </span>
+            <Avatar name={user.name} />
+            <span
+              className="max-w-[150px] truncate text-sm font-medium"
+              title={user.name}
+              style={{ color: "var(--text)" }}
+            >
+              {user.name}
+            </span>
+            <span
+              className="px-2.5 py-0.5 text-xs font-medium"
+              style={{
+                backgroundColor: "var(--accent-tint)",
+                color: "var(--accent-tint-text)",
+                borderRadius: "var(--radius-pill)",
+              }}
+            >
+              {roleLabel}
+            </span>
+          </div>
+
           <button
             type="button"
             onClick={handleSignOut}
             disabled={signingOut}
             className="btn-ghost"
           >
-            {signingOut ? "Signing out..." : "Sign out"}
+            <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>{signingOut ? "Signing out..." : "Sign out"}</span>
           </button>
         </div>
 
@@ -244,7 +254,10 @@ export default function Navbar({ user }: { user: SessionUser }) {
                     className="flex w-full items-center justify-between rounded-md px-2.5 py-2 text-left text-sm"
                     style={{ color: "var(--text)" }}
                   >
-                    <span>Quick jump</span>
+                    <span className="flex items-center gap-2">
+                      <Command className="h-3.5 w-3.5" aria-hidden="true" />
+                      Quick jump
+                    </span>
                     <span className="text-xs" style={{ color: "var(--text-faint)" }}>
                       ⌘K
                     </span>
@@ -255,9 +268,14 @@ export default function Navbar({ user }: { user: SessionUser }) {
                   type="button"
                   role="menuitem"
                   onClick={toggleTheme}
-                  className="flex w-full items-center justify-between rounded-md px-2.5 py-2 text-left text-sm"
+                  className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm"
                   style={{ color: "var(--text)" }}
                 >
+                  {isDark ? (
+                    <Sun className="h-3.5 w-3.5" aria-hidden="true" />
+                  ) : (
+                    <Moon className="h-3.5 w-3.5" aria-hidden="true" />
+                  )}
                   <span>{isDark ? "Light mode" : "Dark mode"}</span>
                 </button>
 
@@ -266,10 +284,11 @@ export default function Navbar({ user }: { user: SessionUser }) {
                   role="menuitem"
                   onClick={handleSignOut}
                   disabled={signingOut}
-                  className="flex w-full items-center rounded-md px-2.5 py-2 text-left text-sm"
+                  className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm"
                   style={{ color: "var(--error-text)" }}
                 >
-                  {signingOut ? "Signing out..." : "Sign out"}
+                  <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{signingOut ? "Signing out..." : "Sign out"}</span>
                 </button>
               </div>
             </div>

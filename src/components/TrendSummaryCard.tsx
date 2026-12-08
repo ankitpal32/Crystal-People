@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { motion } from "framer-motion";
+import { Bot, RefreshCw } from "lucide-react";
 import { fadeRise } from "@/lib/motion";
 
 interface TrendSummaryData {
@@ -94,16 +95,27 @@ export default function TrendSummaryCard({
   return (
     <section className="card-surface p-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h2
-            className="text-base font-semibold"
-            style={{ color: "var(--text)" }}
+        <div className="flex items-center gap-2.5">
+          <span
+            className="flex h-8 w-8 items-center justify-center rounded-lg"
+            style={{
+              backgroundColor: "var(--accent-tint)",
+              color: "var(--accent)",
+            }}
           >
-            Your trend
-          </h2>
-          <p className="text-xs" style={{ color: "var(--text-faint)" }}>
-            {formatGeneratedAt(data?.created_at)}
-          </p>
+            <Bot className="h-4 w-4" aria-hidden="true" />
+          </span>
+          <div>
+            <h2
+              className="text-base font-semibold"
+              style={{ color: "var(--text)" }}
+            >
+              AI Performance Summary
+            </h2>
+            <p className="text-xs" style={{ color: "var(--text-faint)" }}>
+              {formatGeneratedAt(data?.created_at)}
+            </p>
+          </div>
         </div>
 
         <button
@@ -112,6 +124,10 @@ export default function TrendSummaryCard({
           onClick={() => void loadSummary(true)}
           className="btn-secondary h-8 px-3 text-xs"
         >
+          <RefreshCw
+            className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`}
+            aria-hidden="true"
+          />
           {loading ? "Refreshing..." : "Regenerate"}
         </button>
       </div>

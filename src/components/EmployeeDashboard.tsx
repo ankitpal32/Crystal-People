@@ -3,9 +3,11 @@
 import dynamic from "next/dynamic";
 import { useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
+import { Award, CalendarCheck2, Users } from "lucide-react";
 import ReviewTimeline, { type ReviewItem } from "./ReviewTimeline";
 import TrendSummaryCard from "./TrendSummaryCard";
 import CountUp from "./CountUp";
+import ScoreBadge from "./ScoreBadge";
 import { EASE_OUT, fadeRise } from "@/lib/motion";
 
 const EmployeeTrendChart = dynamic(() => import("./EmployeeTrendChart"), {
@@ -118,7 +120,8 @@ export default function EmployeeDashboard({
     const avgOf = (r: ReviewItem) =>
       (r.output_quality + r.attendance + r.teamwork) / 3;
 
-    const latest = avgOf(reviews[0]);
+    const latestReview = reviews[0];
+    const latest = avgOf(latestReview);
     const prev = reviews.length > 1 ? avgOf(reviews[1]) : null;
     const delta = prev !== null ? Number((latest - prev).toFixed(1)) : null;
 
@@ -127,7 +130,7 @@ export default function EmployeeDashboard({
       .reverse()
       .map(avgOf);
 
-    return { latest, delta, sparkValues };
+    return { latest, latestReview, delta, sparkValues };
   }, [reviews]);
 
   const firstName = employeeName.split(" ")[0];
@@ -171,7 +174,104 @@ export default function EmployeeDashboard({
       )}
 
       {!loading && summary && (
-        <section className="card-surface flex flex-col gap-4 p-6 sm:flex-row sm:items-center sm:justify-between">
+        <>
+          {/* Three performance score cards */}
+          <section className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div className="card-surface p-5">
+              <div className="flex items-center justify-between">
+                <p
+                  className="text-xs font-medium"
+                  style={{ color: "var(--text-muted)" }}
+                >
+                  Output Quality
+                </p>
+                <Award
+                  className="h-4 w-4"
+                  style={{ color: "var(--accent)" }}
+                  aria-hidden="true"
+                />
+              </div>
+              <div className="mt-2.5 flex items-baseline justify-between">
+                <span
+                  className="tabular-nums text-2xl font-semibold"
+                  style={{ color: "var(--text)" }}
+                >
+                  {summary.latestReview.output_quality}
+                  <span
+                    className="ml-1 text-xs font-normal"
+                    style={{ color: "var(--text-faint)" }}
+                  >
+                    / 5
+                  </span>
+                </span>
+                <ScoreBadge score={summary.latestReview.output_quality} />
+              </div>
+            </div>
+
+            <div className="card-surface p-5">
+              <div className="flex items-center justify-between">
+                <p
+                  className="text-xs font-medium"
+                  style={{ color: "var(--text-muted)" }}
+                >
+                  Attendance
+                </p>
+                <CalendarCheck2
+                  className="h-4 w-4"
+                  style={{ color: "var(--accent)" }}
+                  aria-hidden="true"
+                />
+              </div>
+              <div className="mt-2.5 flex items-baseline justify-between">
+                <span
+                  className="tabular-nums text-2xl font-semibold"
+                  style={{ color: "var(--text)" }}
+                >
+                  {summary.latestReview.attendance}
+                  <span
+                    className="ml-1 text-xs font-normal"
+                    style={{ color: "var(--text-faint)" }}
+                  >
+                    / 5
+                  </span>
+                </span>
+                <ScoreBadge score={summary.latestReview.attendance} />
+              </div>
+            </div>
+
+            <div className="card-surface p-5">
+              <div className="flex items-center justify-between">
+                <p
+                  className="text-xs font-medium"
+                  style={{ color: "var(--text-muted)" }}
+                >
+                  Teamwork
+                </p>
+                <Users
+                  className="h-4 w-4"
+                  style={{ color: "var(--accent)" }}
+                  aria-hidden="true"
+                />
+              </div>
+              <div className="mt-2.5 flex items-baseline justify-between">
+                <span
+                  className="tabular-nums text-2xl font-semibold"
+                  style={{ color: "var(--text)" }}
+                >
+                  {summary.latestReview.teamwork}
+                  <span
+                    className="ml-1 text-xs font-normal"
+                    style={{ color: "var(--text-faint)" }}
+                  >
+                    / 5
+                  </span>
+                </span>
+                <ScoreBadge score={summary.latestReview.teamwork} />
+              </div>
+            </div>
+          </section>
+
+          <section className="card-surface flex flex-col gap-4 p-6 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-baseline gap-4">
             <div>
               <p
@@ -225,6 +325,7 @@ export default function EmployeeDashboard({
 
           <Sparkline values={summary.sparkValues} />
         </section>
+        </>
       )}
 
       <EmployeeTrendChart reviews={reviews} />
