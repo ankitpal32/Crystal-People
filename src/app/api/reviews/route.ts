@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/auth";
 import { findUserById, isManagerRole } from "@/lib/users";
-import { getSupabaseClient } from "@/lib/supabase";
+import { getSupabaseClient, formatSupabaseError } from "@/lib/supabase";
 
 interface CreateReviewBody {
   employee_id?: unknown;
@@ -81,7 +81,10 @@ export async function GET(req: NextRequest) {
 
     const { data, error } = await query;
     if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 });
+      return NextResponse.json(
+        { error: formatSupabaseError(error.message) },
+        { status: 500 }
+      );
     }
 
     const reviews = (data ?? []).map((row) => ({
@@ -92,7 +95,10 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ reviews });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Server error";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return NextResponse.json(
+      { error: formatSupabaseError(message) },
+      { status: 500 }
+    );
   }
 }
 
@@ -199,13 +205,19 @@ export async function POST(req: NextRequest) {
           { status: 400 }
         );
       }
-      return NextResponse.json({ error: error.message }, { status: 500 });
+      return NextResponse.json(
+        { error: formatSupabaseError(error.message) },
+        { status: 500 }
+      );
     }
 
     return NextResponse.json({ review: data }, { status: 201 });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Server error";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return NextResponse.json(
+      { error: formatSupabaseError(message) },
+      { status: 500 }
+    );
   }
 }
 
@@ -238,12 +250,18 @@ export async function DELETE(req: NextRequest) {
       .eq("reviewer_id", user.id);
 
     if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 });
+      return NextResponse.json(
+        { error: formatSupabaseError(error.message) },
+        { status: 500 }
+      );
     }
 
     return NextResponse.json({ deleted: true });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Server error";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return NextResponse.json(
+      { error: formatSupabaseError(message) },
+      { status: 500 }
+    );
   }
 }

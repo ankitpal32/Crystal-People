@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/auth";
 import { isManagerRole } from "@/lib/users";
-import { getSupabaseClient } from "@/lib/supabase";
+import { getSupabaseClient, formatSupabaseError } from "@/lib/supabase";
 import { callGeminiJson } from "@/lib/gemini";
 
 interface SummaryResult {
@@ -49,7 +49,10 @@ export async function GET(req: Request) {
       .limit(3);
 
     if (revError) {
-      return NextResponse.json({ error: revError.message }, { status: 500 });
+      return NextResponse.json(
+        { error: formatSupabaseError(revError.message) },
+        { status: 500 }
+      );
     }
 
     if (!reviews || reviews.length === 0) {
@@ -135,6 +138,9 @@ export async function GET(req: Request) {
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Server error";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return NextResponse.json(
+      { error: formatSupabaseError(message) },
+      { status: 500 }
+    );
   }
 }

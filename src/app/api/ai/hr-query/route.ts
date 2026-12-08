@@ -3,6 +3,7 @@ import { getSessionUser } from "@/lib/auth";
 import { isManagerRole } from "@/lib/users";
 import { callGeminiJson } from "@/lib/gemini";
 import { runSafeHrQuery, type HrQueryIntent } from "@/lib/hr-queries";
+import { formatSupabaseError } from "@/lib/supabase";
 
 interface IntentResult {
   intent: HrQueryIntent;
@@ -76,10 +77,18 @@ export async function POST(req: NextRequest) {
   });
 
   const intent = aiResult.ok ? aiResult.data.intent : keywordFallbackIntent(question);
-  const result = await runSafeHrQuery(intent);
+  try {
+    const result = await runSafeHrQuery(intent);
 
-  return NextResponse.json({
-    ...result,
-    fallback: !aiResult.ok,
-  });
+    return NextResponse.json({
+      ...result,
+      fallback: !aiResult.ok,
+    });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Server error";
+    return NextResponse.json(
+      { error: formatSupabaseError(message) },
+      { status: 500 }
+    );
+  }
 }
