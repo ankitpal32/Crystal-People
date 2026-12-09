@@ -19,6 +19,7 @@ import {
 import ReviewForm from "./ReviewForm";
 import UnreviewedList, { type EmployeeStatus } from "./UnreviewedList";
 import HrQuestionBox from "./HrQuestionBox";
+import EmployeeHistoryPanel from "./EmployeeHistoryPanel";
 import CountUp from "./CountUp";
 import Avatar from "./Avatar";
 import ScoreBadge from "./ScoreBadge";
@@ -814,6 +815,13 @@ export default function ManagerDashboard({
                   </div>
 
                   <div className="space-y-6 lg:col-span-4">
+                    <EmployeeHistoryPanel
+                      employeeId={selectedEmployeeId}
+                      employeeName={
+                        employees.find((e) => e.id === selectedEmployeeId)?.name
+                      }
+                      refreshKey={employees.filter((e) => e.reviewed).length}
+                    />
                     <UnreviewedList
                       monthLabel={monthLabel}
                       employees={employees}

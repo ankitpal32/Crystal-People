@@ -466,6 +466,9 @@ export default function ReviewForm({
             borderColor: "var(--border)",
           }}
         >
+          <p className="py-2 text-xs" style={{ color: "var(--text-muted)" }}>
+            Scale: 1 = Needs attention · 3 = Meets expectations · 5 = Exceptional
+          </p>
           <ScoreRow
             id="output-quality"
             dimensionKey="output"
