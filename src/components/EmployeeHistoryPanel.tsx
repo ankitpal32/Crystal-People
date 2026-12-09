@@ -45,7 +45,8 @@ export default function EmployeeHistoryPanel({
       setError(null);
       try {
         const res = await fetch(
-          `/api/reviews?employee_id=${encodeURIComponent(employeeId)}`
+          `/api/reviews?employee_id=${encodeURIComponent(employeeId)}`,
+          { cache: "no-store" }
         );
         if (res.status === 401) {
           window.location.href = "/login?expired=1";
@@ -56,12 +57,18 @@ export default function EmployeeHistoryPanel({
           error?: string;
         };
         if (!res.ok) {
-          if (!cancelled) setError(data.error || "Could not load history.");
+          if (!cancelled) {
+            setReviews([]);
+            setError(data.error || "Could not load history.");
+          }
           return;
         }
         if (!cancelled) setReviews(data.reviews ?? []);
       } catch {
-        if (!cancelled) setError("Network error loading history.");
+        if (!cancelled) {
+          setReviews([]);
+          setError("Network error loading history.");
+        }
       } finally {
         if (!cancelled) setLoading(false);
       }

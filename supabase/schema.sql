@@ -56,3 +56,20 @@ create policy "service_role_all_reviews" on reviews
 drop policy if exists "service_role_all_ai_summaries" on ai_summaries;
 create policy "service_role_all_ai_summaries" on ai_summaries
   for all to service_role using (true) with check (true);
+
+-- Enable Supabase Realtime change events for employees and reviews
+do $$
+begin
+  if not exists (
+    select 1 from pg_publication_tables
+    where pubname = 'supabase_realtime' and tablename = 'employees'
+  ) then
+    alter publication supabase_realtime add table employees;
+  end if;
+  if not exists (
+    select 1 from pg_publication_tables
+    where pubname = 'supabase_realtime' and tablename = 'reviews'
+  ) then
+    alter publication supabase_realtime add table reviews;
+  end if;
+end $$;

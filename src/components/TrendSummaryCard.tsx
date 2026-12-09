@@ -27,9 +27,11 @@ function formatGeneratedAt(iso?: string): string {
 export default function TrendSummaryCard({
   employeeId,
   hasReviews,
+  latestReviewSignature,
 }: {
   employeeId: string;
   hasReviews: boolean;
+  latestReviewSignature?: string;
 }) {
   const [data, setData] = useState<TrendSummaryData | null>(null);
   const [loading, setLoading] = useState(false);
@@ -52,18 +54,20 @@ export default function TrendSummaryCard({
     setError(false);
     try {
       const url = refresh ? "/api/ai/summary?refresh=1" : "/api/ai/summary";
-      const res = await fetch(url);
+      const res = await fetch(url, { cache: "no-store" });
       if (res.status === 401) {
         window.location.href = "/login?expired=1";
         return;
       }
       if (!res.ok) {
+        setData(null);
         setError(true);
         return;
       }
       const json = (await res.json()) as TrendSummaryData;
       setData(json);
     } catch {
+      setData(null);
       setError(true);
     } finally {
       setLoading(false);
@@ -71,9 +75,12 @@ export default function TrendSummaryCard({
   }, []);
 
   useEffect(() => {
-    if (!hasReviews) return;
+    if (!hasReviews) {
+      setData(null);
+      return;
+    }
     void loadSummary(false);
-  }, [hasReviews, loadSummary]);
+  }, [hasReviews, latestReviewSignature, loadSummary]);
 
   function toggleAction(action: string) {
     setCheckedActions((prev) => {

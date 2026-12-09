@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/auth";
-import { findUserById, isManagerRole } from "@/lib/users";
+import { isManagerRole } from "@/lib/users";
 import { getSupabaseClient, formatSupabaseError } from "@/lib/supabase";
+
+export const dynamic = "force-dynamic";
 
 interface CreateReviewBody {
   employee_id?: unknown;
@@ -79,7 +81,11 @@ export async function GET(req: NextRequest) {
       query = query.eq("month", normalizedMonth);
     }
 
-    const { data, error } = await query;
+    const [{ data, error }, { data: empRows }] = await Promise.all([
+      query,
+      supabase.from("employees").select("id, name, department"),
+    ]);
+
     if (error) {
       return NextResponse.json(
         { error: formatSupabaseError(error.message) },
@@ -87,12 +93,21 @@ export async function GET(req: NextRequest) {
       );
     }
 
+    const empMap = new Map((empRows ?? []).map((e) => [e.id, e]));
+    const currentEmp = empMap.get(user.id);
+
     const reviews = (data ?? []).map((row) => ({
       ...row,
-      reviewer_name: findUserById(row.reviewer_id)?.name ?? "Manager",
+      reviewer_name: empMap.get(row.reviewer_id)?.name ?? "Manager",
     }));
 
-    return NextResponse.json({ reviews });
+    return NextResponse.json(
+      {
+        reviews,
+        employee: currentEmp ?? null,
+      },
+      { headers: { "Cache-Control": "no-store, max-age=0" } }
+    );
   } catch (err) {
     const message = err instanceof Error ? err.message : "Server error";
     return NextResponse.json(
@@ -123,8 +138,7 @@ export async function POST(req: NextRequest) {
 
   const employeeId =
     typeof body.employee_id === "string" ? body.employee_id.trim() : "";
-  const targetUser = findUserById(employeeId);
-  if (!targetUser || targetUser.role !== "employee") {
+  if (!employeeId) {
     return NextResponse.json(
       { error: "Please select a valid employee." },
       { status: 400 }
@@ -172,6 +186,29 @@ export async function POST(req: NextRequest) {
 
   try {
     const supabase = getSupabaseClient();
+
+    // Verify target employee directly against Supabase so newly added or renamed
+    // employees work without relying on hardcoded config.
+    const { data: targetEmployee, error: targetError } = await supabase
+      .from("employees")
+      .select("id, name, role")
+      .eq("id", employeeId)
+      .maybeSingle();
+
+    if (targetError) {
+      return NextResponse.json(
+        { error: formatSupabaseError(targetError.message) },
+        { status: 500 }
+      );
+    }
+
+    if (!targetEmployee || targetEmployee.role !== "employee") {
+      return NextResponse.json(
+        { error: "Please select a valid employee." },
+        { status: 400 }
+      );
+    }
+
     const { data, error } = await supabase
       .from("reviews")
       .insert({
@@ -191,7 +228,7 @@ export async function POST(req: NextRequest) {
       if (error.code === "23505") {
         return NextResponse.json(
           {
-            error: `${targetUser.name} already has a review for ${monthDate.slice(
+            error: `${targetEmployee.name} already has a review for ${monthDate.slice(
               0,
               7
             )}.`,

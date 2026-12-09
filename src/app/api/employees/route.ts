@@ -3,6 +3,8 @@ import { getSessionUser } from "@/lib/auth";
 import { isManagerRole } from "@/lib/users";
 import { formatSupabaseError, getSupabaseClient } from "@/lib/supabase";
 
+export const dynamic = "force-dynamic";
+
 function normalizeMonth(raw: string | null): string | null {
   if (!raw) {
     const now = new Date();
@@ -80,10 +82,13 @@ export async function GET(req: NextRequest) {
       };
     });
 
-    return NextResponse.json({
-      month: month.slice(0, 7),
-      employees: enriched,
-    });
+    return NextResponse.json(
+      {
+        month: month.slice(0, 7),
+        employees: enriched,
+      },
+      { headers: { "Cache-Control": "no-store, max-age=0" } }
+    );
   } catch (err) {
     const message = err instanceof Error ? err.message : "Server error";
     return NextResponse.json(

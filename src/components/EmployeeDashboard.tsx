@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import { Award, CalendarCheck2, Users } from "lucide-react";
 import ReviewTimeline, { type ReviewItem } from "./ReviewTimeline";
@@ -9,6 +9,7 @@ import TrendSummaryCard from "./TrendSummaryCard";
 import CountUp from "./CountUp";
 import ScoreBadge from "./ScoreBadge";
 import { EASE_OUT, fadeRise } from "@/lib/motion";
+import { useSupabaseRealtimeSync } from "@/lib/use-realtime";
 
 const EmployeeTrendChart = dynamic(() => import("./EmployeeTrendChart"), {
   ssr: false,
@@ -78,6 +79,10 @@ export default function EmployeeDashboard({
   department: string;
 }) {
   const [reviews, setReviews] = useState<ReviewItem[]>([]);
+  const [liveProfile, setLiveProfile] = useState<{
+    name: string;
+    department: string;
+  } | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [greeting, setGreeting] = useState("Hello");
@@ -86,34 +91,49 @@ export default function EmployeeDashboard({
     setGreeting(getTimeGreeting());
   }, []);
 
-  const loadReviews = async () => {
+  const loadReviews = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch("/api/reviews");
+      const res = await fetch("/api/reviews", { cache: "no-store" });
       if (res.status === 401) {
         window.location.href = "/login?expired=1";
         return;
       }
       const data = (await res.json()) as {
         reviews?: ReviewItem[];
+        employee?: { name: string; department: string } | null;
         error?: string;
       };
       if (!res.ok) {
+        setReviews([]);
         setError(data.error || "Could not load reviews.");
         return;
       }
       setReviews(data.reviews ?? []);
+      if (data.employee) {
+        setLiveProfile(data.employee);
+      }
     } catch {
+      setReviews([]);
       setError("Network error while loading reviews.");
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     void loadReviews();
-  }, []);
+  }, [loadReviews]);
+
+  useSupabaseRealtimeSync(
+    "employee-sync",
+    ["employees", "reviews"],
+    () => {
+      void loadReviews();
+    },
+    employeeId
+  );
 
   const summary = useMemo(() => {
     if (reviews.length === 0) return null;
@@ -133,7 +153,9 @@ export default function EmployeeDashboard({
     return { latest, latestReview, delta, sparkValues };
   }, [reviews]);
 
-  const firstName = employeeName.split(" ")[0];
+  const displayName = liveProfile?.name || employeeName;
+  const displayDepartment = liveProfile?.department || department;
+  const firstName = displayName.split(" ")[0];
 
   return (
     <motion.main
@@ -147,7 +169,7 @@ export default function EmployeeDashboard({
           {greeting}, {firstName}
         </h1>
         <p className="mt-1 text-sm" style={{ color: "var(--text-muted)" }}>
-          {employeeName} · {department}
+          {displayName} · {displayDepartment}
         </p>
       </div>
 
@@ -330,7 +352,15 @@ export default function EmployeeDashboard({
 
       <EmployeeTrendChart reviews={reviews} />
 
-      <TrendSummaryCard employeeId={employeeId} hasReviews={reviews.length > 0} />
+      <TrendSummaryCard
+        employeeId={employeeId}
+        hasReviews={reviews.length > 0}
+        latestReviewSignature={
+          reviews[0]
+            ? `${reviews[0].id}-${reviews[0].output_quality}-${reviews[0].attendance}-${reviews[0].teamwork}-${reviews[0].comment.length}`
+            : ""
+        }
+      />
 
       <ReviewTimeline reviews={reviews} loading={loading} />
     </motion.main>

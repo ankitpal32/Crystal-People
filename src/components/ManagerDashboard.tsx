@@ -25,6 +25,7 @@ import Avatar from "./Avatar";
 import ScoreBadge from "./ScoreBadge";
 import type { DimensionAverage } from "./TeamOverviewChart";
 import { EASE_OUT, staggerContainer, staggerItem } from "@/lib/motion";
+import { useSupabaseRealtimeSync } from "@/lib/use-realtime";
 
 const CommandPalette = dynamic(() => import("./CommandPalette"), {
   ssr: false,
@@ -84,7 +85,8 @@ export default function ManagerDashboard({
     setLoadError(null);
     try {
       const res = await fetch(
-        `/api/employees?month=${encodeURIComponent(targetMonth)}`
+        `/api/employees?month=${encodeURIComponent(targetMonth)}`,
+        { cache: "no-store" }
       );
       if (res.status === 401) {
         window.location.href = "/login?expired=1";
@@ -96,6 +98,7 @@ export default function ManagerDashboard({
       };
       if (!res.ok) {
         const msg = data.error || "Failed to load team status.";
+        setEmployees([]);
         setLoadError(msg);
         toast.error(msg);
         return;
@@ -110,6 +113,7 @@ export default function ManagerDashboard({
       });
     } catch {
       const msg = "Could not load team status. Try again?";
+      setEmployees([]);
       setLoadError(msg);
       toast.error(msg);
     } finally {
@@ -120,6 +124,10 @@ export default function ManagerDashboard({
   useEffect(() => {
     void fetchEmployees(month);
   }, [month, fetchEmployees]);
+
+  useSupabaseRealtimeSync("manager-sync", ["employees", "reviews"], () => {
+    void fetchEmployees(month);
+  });
 
   const handleShiftMonth = useCallback((delta: number) => {
     setMonthDirection(delta);

@@ -4,6 +4,8 @@ import { isManagerRole } from "@/lib/users";
 import { getSupabaseClient, formatSupabaseError } from "@/lib/supabase";
 import { callGeminiJson } from "@/lib/gemini";
 
+export const dynamic = "force-dynamic";
+
 interface SummaryResult {
   summary: string;
   actions: string[];
@@ -43,7 +45,7 @@ export async function GET(req: Request) {
     const supabase = getSupabaseClient();
     const { data: reviews, error: revError } = await supabase
       .from("reviews")
-      .select("id, month, output_quality, attendance, teamwork, comment")
+      .select("id, month, output_quality, attendance, teamwork, comment, created_at")
       .eq("employee_id", user.id)
       .order("month", { ascending: false })
       .limit(3);
@@ -64,8 +66,10 @@ export async function GET(req: Request) {
     }
 
     const latestReviewId = reviews[0].id;
+    const latestReviewCreatedAt = new Date(reviews[0].created_at ?? 0).getTime();
 
-    // Check cache first so page reloads do not re-call Gemini.
+    // Check cache first so page reloads do not re-call Gemini, unless a review
+    // was modified more recently than the cached summary.
     if (!forceRefresh) {
       const { data: cached } = await supabase
         .from("ai_summaries")
@@ -74,13 +78,19 @@ export async function GET(req: Request) {
         .eq("last_review_id", latestReviewId)
         .maybeSingle();
 
-      if (cached) {
-        return NextResponse.json({
-          summary: cached.summary,
-          actions: Array.isArray(cached.actions) ? cached.actions : [],
-          created_at: cached.created_at,
-          cached: true,
-        });
+      if (
+        cached &&
+        new Date(cached.created_at).getTime() >= latestReviewCreatedAt
+      ) {
+        return NextResponse.json(
+          {
+            summary: cached.summary,
+            actions: Array.isArray(cached.actions) ? cached.actions : [],
+            created_at: cached.created_at,
+            cached: true,
+          },
+          { headers: { "Cache-Control": "no-store, max-age=0" } }
+        );
       }
     }
 
