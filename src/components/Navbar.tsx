@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { Command, Layers, LogOut, Moon, Sun } from "lucide-react";
+import { Command, Layers, LogOut } from "lucide-react";
 import Avatar from "./Avatar";
 import type { SessionUser } from "@/lib/auth";
 
@@ -10,17 +10,10 @@ export default function Navbar({ user }: { user: SessionUser }) {
   const router = useRouter();
   const [signingOut, setSigningOut] = useState(false);
   const [scrolled, setScrolled] = useState(false);
-  const [isDark, setIsDark] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const saved = localStorage.getItem("crystal_theme");
-    const systemDark = window.matchMedia(
-      "(prefers-color-scheme: dark)"
-    ).matches;
-    setIsDark(saved === "dark" || (!saved && systemDark));
-
     function onScroll() {
       setScrolled(window.scrollY > 4);
     }
@@ -45,21 +38,6 @@ export default function Navbar({ user }: { user: SessionUser }) {
       document.removeEventListener("keydown", onKeyDown);
     };
   }, []);
-
-  function toggleTheme() {
-    const next = !isDark;
-    setIsDark(next);
-    const root = document.documentElement;
-    if (next) {
-      root.classList.add("dark");
-      root.classList.remove("light");
-      localStorage.setItem("crystal_theme", "dark");
-    } else {
-      root.classList.add("light");
-      root.classList.remove("dark");
-      localStorage.setItem("crystal_theme", "light");
-    }
-  }
 
   async function handleSignOut() {
     setSigningOut(true);
@@ -87,7 +65,7 @@ export default function Navbar({ user }: { user: SessionUser }) {
       style={{
         backgroundColor: "var(--surface)",
         borderBottom: "1px solid var(--border)",
-        boxShadow: scrolled ? "0 2px 10px rgba(22, 27, 51, 0.06)" : "none",
+        boxShadow: scrolled ? "0 2px 10px rgba(23, 32, 51, 0.06)" : "none",
       }}
     >
       <nav
@@ -151,20 +129,6 @@ export default function Navbar({ user }: { user: SessionUser }) {
               </kbd>
             </button>
           )}
-
-          <button
-            type="button"
-            onClick={toggleTheme}
-            aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
-            title={isDark ? "Light mode" : "Dark mode"}
-            className="btn-ghost h-8 w-8 justify-center px-0"
-          >
-            {isDark ? (
-              <Sun className="h-4 w-4" aria-hidden="true" />
-            ) : (
-              <Moon className="h-4 w-4" aria-hidden="true" />
-            )}
-          </button>
 
           <div
             className="flex items-center gap-2 pl-2"
@@ -263,21 +227,6 @@ export default function Navbar({ user }: { user: SessionUser }) {
                     </span>
                   </button>
                 )}
-
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={toggleTheme}
-                  className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm"
-                  style={{ color: "var(--text)" }}
-                >
-                  {isDark ? (
-                    <Sun className="h-3.5 w-3.5" aria-hidden="true" />
-                  ) : (
-                    <Moon className="h-3.5 w-3.5" aria-hidden="true" />
-                  )}
-                  <span>{isDark ? "Light mode" : "Dark mode"}</span>
-                </button>
 
                 <button
                   type="button"

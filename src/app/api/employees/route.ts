@@ -1,11 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/auth";
-import { DEMO_USERS, isManagerRole } from "@/lib/users";
-import {
-  formatSupabaseError,
-  getSupabaseClient,
-  isSupabaseConfigured,
-} from "@/lib/supabase";
+import { isManagerRole } from "@/lib/users";
+import { formatSupabaseError, getSupabaseClient } from "@/lib/supabase";
 
 function normalizeMonth(raw: string | null): string | null {
   if (!raw) {
@@ -41,27 +37,6 @@ export async function GET(req: NextRequest) {
     );
   }
 
-  // Local demo fallback only when Supabase env vars are not configured.
-  if (!isSupabaseConfigured()) {
-    const demoEmployees = DEMO_USERS.filter((u) => u.role === "employee")
-      .sort((a, b) => a.name.localeCompare(b.name))
-      .map((emp) => ({
-        id: emp.id,
-        name: emp.name,
-        email: emp.email,
-        role: emp.role,
-        department: emp.department,
-        reviewed: false,
-        review: null,
-      }));
-
-    return NextResponse.json({
-      month: month.slice(0, 7),
-      employees: demoEmployees,
-      demoFallback: true,
-    });
-  }
-
   try {
     const supabase = getSupabaseClient();
 
@@ -81,7 +56,7 @@ export async function GET(req: NextRequest) {
     const { data: reviews, error: revError } = await supabase
       .from("reviews")
       .select(
-        "id, employee_id, reviewer_id, output_quality, attendance, teamwork, created_at"
+        "id, employee_id, reviewer_id, output_quality, attendance, teamwork, comment, ai_flag, created_at"
       )
       .eq("month", month);
 

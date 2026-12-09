@@ -11,9 +11,13 @@ export interface EmployeeStatus {
   department: string;
   reviewed: boolean;
   review?: {
+    id: string;
     output_quality: number;
     attendance: number;
     teamwork: number;
+    comment?: string;
+    created_at?: string;
+    ai_flag?: { consistent?: boolean; issue?: string } | null;
   } | null;
 }
 

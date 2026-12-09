@@ -37,9 +37,22 @@ create table if not exists ai_summaries (
   primary key (employee_id, last_review_id)
 );
 
--- Role protection is enforced in Next.js server routes using the httpOnly session cookie.
--- Since this prototype does not use Supabase Auth, RLS is disabled so the server-side
--- anon-key client can read and write on behalf of authenticated routes.
-alter table employees disable row level security;
-alter table reviews disable row level security;
-alter table ai_summaries disable row level security;
+-- Enable Row Level Security on all tables.
+-- Next.js server routes enforce per-user role isolation via httpOnly session cookies
+-- and connect using SUPABASE_SERVICE_ROLE_KEY (which has full server-side access).
+-- Direct anonymous browser access via the public anon key is denied.
+alter table employees enable row level security;
+alter table reviews enable row level security;
+alter table ai_summaries enable row level security;
+
+drop policy if exists "service_role_all_employees" on employees;
+create policy "service_role_all_employees" on employees
+  for all to service_role using (true) with check (true);
+
+drop policy if exists "service_role_all_reviews" on reviews;
+create policy "service_role_all_reviews" on reviews
+  for all to service_role using (true) with check (true);
+
+drop policy if exists "service_role_all_ai_summaries" on ai_summaries;
+create policy "service_role_all_ai_summaries" on ai_summaries
+  for all to service_role using (true) with check (true);

@@ -56,7 +56,7 @@ function EmployeeTrendChart({ reviews }: { reviews: ReviewItem[] }) {
             {(
               [
                 { key: "output", label: "Output", color: "var(--accent)" },
-                { key: "attendance", label: "Attendance", color: "var(--warn-border)" },
+                { key: "attendance", label: "Attendance", color: "var(--accent-secondary)" },
                 { key: "teamwork", label: "Teamwork", color: "var(--text-muted)" },
               ] as const
             ).map((dim) => {
@@ -164,7 +164,7 @@ function EmployeeTrendChart({ reviews }: { reviews: ReviewItem[] }) {
                 type="monotone"
                 dataKey="attendance"
                 name="Attendance"
-                stroke="var(--warn-border)"
+                stroke="var(--accent-secondary)"
                 strokeWidth={2}
                 dot={{ r: 3 }}
                 animationDuration={280}

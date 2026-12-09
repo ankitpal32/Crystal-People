@@ -655,6 +655,138 @@ export default function ManagerDashboard({
                       onSelectEmployee={(id) => openReviewFor(id)}
                     />
                   </div>
+
+                  {/* Previously submitted reviews for the selected month */}
+                  <section className="card-surface p-6 xl:col-span-12">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <h2
+                          className="text-base font-semibold"
+                          style={{ color: "var(--text)" }}
+                        >
+                          Submitted reviews ({monthLabel})
+                        </h2>
+                        <p
+                          className="text-xs"
+                          style={{ color: "var(--text-muted)" }}
+                        >
+                          Saved in Supabase for {monthLabel}
+                        </p>
+                      </div>
+                      <span
+                        className="tabular-nums px-2.5 py-0.5 text-xs font-medium"
+                        style={{
+                          backgroundColor: "var(--surface-subtle)",
+                          color: "var(--text-muted)",
+                          borderRadius: "var(--radius-pill)",
+                        }}
+                      >
+                        {employees.filter((e) => e.reviewed).length} submitted
+                      </span>
+                    </div>
+
+                    {loading ? (
+                      <div className="mt-4 space-y-3">
+                        {[1, 2, 3].map((i) => (
+                          <div key={i} className="skeleton-shimmer h-16 w-full" />
+                        ))}
+                      </div>
+                    ) : employees.filter((e) => e.reviewed && e.review).length ===
+                      0 ? (
+                      <p
+                        className="mt-4 text-sm"
+                        style={{ color: "var(--text-muted)" }}
+                      >
+                        No reviews submitted yet for {monthLabel}.
+                      </p>
+                    ) : (
+                      <ul
+                        className="mt-4 divide-y"
+                        style={{ borderColor: "var(--border)" }}
+                      >
+                        {employees
+                          .filter((e) => e.reviewed && e.review)
+                          .map((emp) => {
+                            const r = emp.review!;
+                            const avg =
+                              (r.output_quality + r.attendance + r.teamwork) /
+                              3;
+                            return (
+                              <li
+                                key={r.id}
+                                style={{ borderColor: "var(--border)" }}
+                                className="py-4 first:pt-0 last:pb-0"
+                              >
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                  <div className="flex items-center gap-2.5">
+                                    <Avatar name={emp.name} />
+                                    <div>
+                                      <p
+                                        className="text-sm font-medium"
+                                        style={{ color: "var(--text)" }}
+                                      >
+                                        {emp.name}
+                                      </p>
+                                      <p
+                                        className="text-xs"
+                                        style={{ color: "var(--text-muted)" }}
+                                      >
+                                        {emp.department}
+                                        {r.created_at &&
+                                          ` · ${new Date(
+                                            r.created_at
+                                          ).toLocaleDateString("en-IN", {
+                                            day: "numeric",
+                                            month: "short",
+                                          })}`}
+                                      </p>
+                                    </div>
+                                  </div>
+
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    <ScoreBadge
+                                      label="Output"
+                                      score={r.output_quality}
+                                    />
+                                    <ScoreBadge
+                                      label="Attendance"
+                                      score={r.attendance}
+                                    />
+                                    <ScoreBadge
+                                      label="Teamwork"
+                                      score={r.teamwork}
+                                    />
+                                    <ScoreBadge label="Avg" score={avg} />
+                                  </div>
+                                </div>
+
+                                {r.comment && (
+                                  <p
+                                    className="mt-2.5 text-sm leading-relaxed"
+                                    style={{ color: "var(--text)" }}
+                                  >
+                                    {r.comment}
+                                  </p>
+                                )}
+
+                                {r.ai_flag && r.ai_flag.consistent === false && (
+                                  <p
+                                    className="mt-2 inline-block px-2.5 py-1 text-xs"
+                                    style={{
+                                      backgroundColor: "var(--warn-bg)",
+                                      color: "var(--warn-text)",
+                                      borderRadius: "var(--radius-control)",
+                                    }}
+                                  >
+                                    AI flag: {r.ai_flag.issue}
+                                  </p>
+                                )}
+                              </li>
+                            );
+                          })}
+                      </ul>
+                    )}
+                  </section>
                 </div>
               )}
 

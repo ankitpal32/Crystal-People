@@ -113,6 +113,7 @@ export default function TrendSummaryCard({
               AI Performance Summary
             </h2>
             <p className="text-xs" style={{ color: "var(--text-faint)" }}>
+              AI-generated summary (not official manager feedback) ·{" "}
               {formatGeneratedAt(data?.created_at)}
             </p>
           </div>
